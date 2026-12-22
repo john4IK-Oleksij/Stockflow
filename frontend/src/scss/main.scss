@@ -89,9 +89,33 @@
   }
 
   &__subtitle {
-    margin: 0 0 24px;
+    margin: 0 0 16px;
     color: var(--text-secondary);
     font-size: 14px;
+  }
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+
+  &__btn {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface-alt);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &--active {
+      background-color: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #ffffff;
+    }
   }
 }
 
@@ -534,6 +558,7 @@
 
 .auth-screen[hidden],
 .shell[hidden],
+.form[hidden],
 .form__group[hidden],
 .toast[hidden] {
   display: none;
