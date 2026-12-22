@@ -10,6 +10,8 @@ from django.db.models.functions import Coalesce
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, viewsets
 
+from apps.accounts.models import CustomUser
+from apps.audit.services import AuditService
 from apps.catalog.models import Category, Product
 from apps.catalog.serializers import CategorySerializer, ProductSerializer
 from apps.common.pagination import StandardResultsSetPagination
@@ -47,6 +49,21 @@ class ProductViewSet(viewsets.ModelViewSet[Product]):
     search_fields = ("sku", "name")
     ordering_fields = ("name", "created_at", "sku")
     ordering = ("name",)
+
+    def perform_update(self, serializer: Any) -> None:
+        instance = serializer.instance
+        before = {"sku": instance.sku, "name": instance.name, "unit": instance.unit}
+        updated = serializer.save()
+        actor: CustomUser = self.request.user  # type: ignore[assignment]
+        AuditService.log_event(
+            organization=self.request.organization,  # type: ignore[attr-defined]
+            actor=actor,
+            action="PRODUCT_UPDATED",
+            entity_type="Product",
+            entity_id=updated.id,
+            before_state=before,
+            after_state={"sku": updated.sku, "name": updated.name, "unit": updated.unit},
+        )
 
     def get_queryset(self) -> QuerySet[Product]:
         return (
