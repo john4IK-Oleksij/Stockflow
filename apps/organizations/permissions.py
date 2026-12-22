@@ -99,7 +99,7 @@ class IsOrgOwnerOrReadOnly(HasOrganizationAccess):
 
 
 class IsOrgManagerOrReadOnly(HasOrganizationAccess):
-    """Allows any active member on safe methods, OWNER/MANAGER on create/update, OWNER only on DELETE."""
+    """Safe methods: all members; POST/PATCH/PUT: OWNER/MANAGER; DELETE: OWNER only."""
 
     def has_permission(self, request: Request, view: Any) -> bool:
         if not super().has_permission(request, view):
