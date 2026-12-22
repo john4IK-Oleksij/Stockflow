@@ -1,4 +1,4 @@
-"""Authoritative InventoryService enforcing atomic ledger mutations and row locking."""
+"""Authoritative InventoryService enforcing atomic ledger mutations, row locking, and FIFO COGS."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 
 from apps.accounts.models import CustomUser
+from apps.audit.services import AuditService
 from apps.catalog.models import Product
-from apps.inventory.models import StockMovement
+from apps.inventory.models import StockBatch, StockMovement
 from apps.organizations.models import Organization
 from apps.warehouses.models import StockBalance, Warehouse
 
@@ -76,8 +77,55 @@ def _get_or_create_locked_balance(
     return balance
 
 
+def _consume_fifo_batches(
+    *,
+    org: Organization,
+    warehouse: Warehouse,
+    product: Product,
+    quantity: Decimal,
+) -> tuple[Decimal, list[tuple[Decimal, Decimal, object]]]:
+    """Consume open StockBatches in FIFO order (received_at ASC).
+
+    Returns (total_cogs, [(consumed_qty, unit_cost, received_at), ...]).
+    """
+    open_batches = list(
+        StockBatch.objects.select_for_update()
+        .filter(
+            organization=org,
+            warehouse=warehouse,
+            product=product,
+            remaining_quantity__gt=Decimal("0"),
+        )
+        .order_by("received_at", "id")
+    )
+
+    remaining_to_consume = quantity
+    total_cogs = Decimal("0.00")
+    consumed_slices: list[tuple[Decimal, Decimal, object]] = []
+
+    for batch in open_batches:
+        if remaining_to_consume <= Decimal("0"):
+            break
+        take = min(batch.remaining_quantity, remaining_to_consume)
+        batch.remaining_quantity = (batch.remaining_quantity - take).quantize(
+            QTY_QUANT, rounding=ROUND_HALF_UP
+        )
+        batch.save(update_fields=["remaining_quantity", "updated_at"])
+        total_cogs += take * batch.unit_cost
+        consumed_slices.append((take, batch.unit_cost, batch.received_at))
+        remaining_to_consume = (remaining_to_consume - take).quantize(
+            QTY_QUANT, rounding=ROUND_HALF_UP
+        )
+
+    # Fallback cost if legacy balance existed without batches
+    if remaining_to_consume > Decimal("0"):
+        total_cogs += remaining_to_consume * product.default_cost_price
+
+    return total_cogs, consumed_slices
+
+
 class InventoryService:
-    """Single authoritative entry point for all stock balance mutations."""
+    """Single authoritative entry point for all stock balance & FIFO batch mutations."""
 
     @staticmethod
     @transaction.atomic
@@ -105,7 +153,7 @@ class InventoryService:
         balance.quantity = (balance.quantity + qty).quantize(QTY_QUANT, rounding=ROUND_HALF_UP)
         balance.save(update_fields=["quantity", "updated_at"])
 
-        return StockMovement.objects.create(
+        movement = StockMovement.objects.create(
             organization=org,
             movement_type=StockMovement.MovementType.IN,
             product=product,
@@ -117,6 +165,18 @@ class InventoryService:
             note=note,
             performed_by=user,
         )
+
+        StockBatch.objects.create(
+            organization=org,
+            product=product,
+            warehouse=target_warehouse,
+            source_movement=movement,
+            initial_quantity=qty,
+            remaining_quantity=qty,
+            unit_cost=cost,
+            received_at=movement.created_at,
+        )
+        return movement
 
     @staticmethod
     @transaction.atomic
@@ -146,6 +206,14 @@ class InventoryService:
                 f"available={available}, requested={qty}."
             )
 
+        total_cogs, _ = _consume_fifo_batches(
+            org=org,
+            warehouse=source_warehouse,
+            product=product,
+            quantity=qty,
+        )
+        weighted_unit_cost = (total_cogs / qty).quantize(COST_QUANT, rounding=ROUND_HALF_UP)
+
         balance.quantity = (balance.quantity - qty).quantize(QTY_QUANT, rounding=ROUND_HALF_UP)
         balance.save(update_fields=["quantity", "updated_at"])
 
@@ -155,6 +223,7 @@ class InventoryService:
             product=product,
             source_warehouse=source_warehouse,
             quantity=qty,
+            unit_cost=weighted_unit_cost,
             reference_type=reference_type,
             reference_id=reference_id,
             note=note,
@@ -201,6 +270,14 @@ class InventoryService:
                 f"available={source_balance.quantity}, requested={qty}."
             )
 
+        total_cogs, consumed_slices = _consume_fifo_batches(
+            org=org,
+            warehouse=source_warehouse,
+            product=product,
+            quantity=qty,
+        )
+        weighted_unit_cost = (total_cogs / qty).quantize(COST_QUANT, rounding=ROUND_HALF_UP)
+
         source_balance.quantity = (source_balance.quantity - qty).quantize(
             QTY_QUANT, rounding=ROUND_HALF_UP
         )
@@ -210,17 +287,33 @@ class InventoryService:
         source_balance.save(update_fields=["quantity", "updated_at"])
         target_balance.save(update_fields=["quantity", "updated_at"])
 
-        return StockMovement.objects.create(
+        movement = StockMovement.objects.create(
             organization=org,
             movement_type=StockMovement.MovementType.TRANSFER,
             product=product,
             source_warehouse=source_warehouse,
             target_warehouse=target_warehouse,
             quantity=qty,
+            unit_cost=weighted_unit_cost,
             reference_type="MANUAL",
             note=note,
             performed_by=user,
         )
+
+        # Preserve original unit_cost and received_at in destination warehouse batches.
+        for slice_qty, slice_cost, slice_received_at in consumed_slices:
+            StockBatch.objects.create(
+                organization=org,
+                product=product,
+                warehouse=target_warehouse,
+                source_movement=movement,
+                initial_quantity=slice_qty,
+                remaining_quantity=slice_qty,
+                unit_cost=slice_cost,
+                received_at=slice_received_at,
+            )
+
+        return movement
 
     @staticmethod
     @transaction.atomic
@@ -241,7 +334,8 @@ class InventoryService:
             warehouse=warehouse,
             product=product,
         )
-        delta = (target_qty - balance.quantity).quantize(QTY_QUANT, rounding=ROUND_HALF_UP)
+        previous_qty = balance.quantity
+        delta = (target_qty - previous_qty).quantize(QTY_QUANT, rounding=ROUND_HALF_UP)
         if delta == Decimal("0.000"):
             raise InvalidMovementError("New quantity equals current stock balance.")
 
@@ -249,24 +343,57 @@ class InventoryService:
         balance.save(update_fields=["quantity", "updated_at"])
 
         if delta > Decimal("0"):
-            return StockMovement.objects.create(
+            movement = StockMovement.objects.create(
                 organization=org,
                 movement_type=StockMovement.MovementType.ADJUSTMENT,
                 product=product,
                 target_warehouse=warehouse,
                 quantity=delta,
+                unit_cost=product.default_cost_price,
+                reference_type="MANUAL",
+                note=note or f"Adjusted balance to {target_qty}",
+                performed_by=user,
+            )
+            StockBatch.objects.create(
+                organization=org,
+                product=product,
+                warehouse=warehouse,
+                source_movement=movement,
+                initial_quantity=delta,
+                remaining_quantity=delta,
+                unit_cost=product.default_cost_price,
+                received_at=movement.created_at,
+            )
+        else:
+            abs_delta = abs(delta)
+            total_cogs, _ = _consume_fifo_batches(
+                org=org,
+                warehouse=warehouse,
+                product=product,
+                quantity=abs_delta,
+            )
+            weighted_unit_cost = (total_cogs / abs_delta).quantize(
+                COST_QUANT, rounding=ROUND_HALF_UP
+            )
+            movement = StockMovement.objects.create(
+                organization=org,
+                movement_type=StockMovement.MovementType.ADJUSTMENT,
+                product=product,
+                source_warehouse=warehouse,
+                quantity=abs_delta,
+                unit_cost=weighted_unit_cost,
                 reference_type="MANUAL",
                 note=note or f"Adjusted balance to {target_qty}",
                 performed_by=user,
             )
 
-        return StockMovement.objects.create(
+        AuditService.log_event(
             organization=org,
-            movement_type=StockMovement.MovementType.ADJUSTMENT,
-            product=product,
-            source_warehouse=warehouse,
-            quantity=abs(delta),
-            reference_type="MANUAL",
-            note=note or f"Adjusted balance to {target_qty}",
-            performed_by=user,
+            actor=user,
+            action="STOCK_ADJUSTED",
+            entity_type="StockBalance",
+            entity_id=balance.id,
+            before_state={"quantity": str(previous_qty)},
+            after_state={"quantity": str(target_qty), "movement_id": str(movement.id)},
         )
+        return movement
