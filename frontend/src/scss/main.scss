@@ -516,6 +516,20 @@
     width: 18px;
     height: 18px;
     display: block;
+
+    &--open {
+      display: none;
+    }
+  }
+
+  &__toggle[aria-pressed="true"] {
+    .password-field__icon--closed {
+      display: none;
+    }
+
+    .password-field__icon--open {
+      display: block;
+    }
   }
 }
 

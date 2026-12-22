@@ -523,6 +523,18 @@
   display: block;
 }
 
+.password-field__icon--open {
+  display: none;
+}
+
+.password-field__toggle[aria-pressed="true"] .password-field__icon--closed {
+  display: none;
+}
+
+.password-field__toggle[aria-pressed="true"] .password-field__icon--open {
+  display: block;
+}
+
 .modal {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
