@@ -9,8 +9,28 @@
 <body class="app">
   <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading">
     <div class="auth-card">
-      <h1 id="auth-heading" class="auth-card__brand">StockFlow</h1>
-      <p class="auth-card__subtitle" data-i18n="authSubtitle">Zaloguj się do panelu magazynowego</p>
+      <div class="auth-card__header">
+        <div>
+          <h1 id="auth-heading" class="auth-card__brand">StockFlow</h1>
+          <p class="auth-card__subtitle" data-i18n="authSubtitle">Zaloguj się do panelu magazynowego</p>
+        </div>
+        <button class="btn btn--icon js-theme-toggle" type="button" aria-label="Motyw">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
       <div class="auth-tabs" role="tablist">
         <button id="tab-login" class="auth-tabs__btn auth-tabs__btn--active" type="button" role="tab" aria-selected="true" data-i18n="signIn">Zaloguj się</button>
         <button id="tab-register" class="auth-tabs__btn" type="button" role="tab" aria-selected="false" data-i18n="registerTab">Utwórz konto</button>
@@ -18,13 +38,13 @@
       <form id="login-form" class="form">
         <div class="form__group">
           <label class="form__label" for="login-email" data-i18n="email">E-mail</label>
-          <input id="login-email" class="form__input" type="email" required autocomplete="email">
+          <input id="login-email" name="username" class="form__input" type="email" required autocomplete="username">
         </div>
         <div class="form__group">
           <label class="form__label" for="login-password" data-i18n="password">Hasło</label>
           <div class="password-field">
-            <input id="login-password" class="form__input password-field__input" type="password" required autocomplete="current-password">
-            <button id="toggle-password" class="password-field__toggle" type="button" aria-label="Pokaż hasło" aria-pressed="false">
+            <input id="login-password" name="password" class="form__input password-field__input" type="password" required autocomplete="current-password">
+            <button class="password-field__toggle js-password-toggle" type="button" data-target="login-password" aria-label="Pokaż hasło" aria-pressed="false">
               <svg class="password-field__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
@@ -37,15 +57,23 @@
       <form id="register-form" class="form" hidden>
         <div class="form__group">
           <label class="form__label" for="reg-name" data-i18n="fullName">Imię i nazwisko</label>
-          <input id="reg-name" class="form__input" type="text" required autocomplete="name">
+          <input id="reg-name" name="name" class="form__input" type="text" required autocomplete="name">
         </div>
         <div class="form__group">
           <label class="form__label" for="reg-email" data-i18n="email">E-mail</label>
-          <input id="reg-email" class="form__input" type="email" required autocomplete="email">
+          <input id="reg-email" name="username" class="form__input" type="email" required autocomplete="username">
         </div>
         <div class="form__group">
           <label class="form__label" for="reg-password" data-i18n="password">Hasło</label>
-          <input id="reg-password" class="form__input" type="password" minlength="8" required autocomplete="new-password">
+          <div class="password-field">
+            <input id="reg-password" name="password" class="form__input password-field__input" type="password" minlength="8" required autocomplete="new-password">
+            <button class="password-field__toggle js-password-toggle" type="button" data-target="reg-password" aria-label="Pokaż hasło" aria-pressed="false">
+              <svg class="password-field__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
         </div>
         <button class="btn btn--primary" type="submit" data-i18n="registerBtn">Zarejestruj się</button>
       </form>
@@ -83,7 +111,22 @@
         <div class="topbar__actions">
           <input id="global-search" class="topbar__search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Szukaj SKU, nazwy...">
           <button id="lang-toggle" class="btn btn--sm" type="button">PL / UK</button>
-          <button id="theme-toggle" class="btn btn--sm" type="button" data-i18n="themeToggle">Motyw</button>
+          <button id="theme-toggle" class="btn btn--sm btn--icon js-theme-toggle" type="button" aria-label="Motyw">
+            <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
           <span id="user-label" class="topbar__user"></span>
           <button id="logout-btn" class="btn btn--sm" type="button" data-i18n="signOut">Wyloguj</button>
         </div>
