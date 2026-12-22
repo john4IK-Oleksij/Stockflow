@@ -76,6 +76,8 @@ const I18N = {
     createOrgBtn: "Utwórz firmę",
     currency: "Waluta (3 znaki)",
     saved: "Zapisano zmiany",
+    needOrderPrereqs: "Najpierw dodaj dostawcę, magazyn i produkt.",
+    needMovementPrereqs: "Najpierw dodaj magazyn i produkt.",
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -150,6 +152,8 @@ const I18N = {
     createOrgBtn: "Створити компанію",
     currency: "Валюта (3 літери)",
     saved: "Зміни збережено",
+    needOrderPrereqs: "Спочатку додайте постачальника, склад і товар.",
+    needMovementPrereqs: "Спочатку додайте склад і товар.",
   },
 };
 
@@ -320,6 +324,10 @@ async function openMovementModal() {
   ]);
   state.products = prods.results || [];
   state.warehouses = whs.results || [];
+  if (state.products.length === 0 || state.warehouses.length === 0) {
+    showToast(t("needMovementPrereqs"));
+    return;
+  }
 
   els.mvProduct.replaceChildren();
   for (const p of state.products) {
@@ -944,13 +952,20 @@ async function openOrderModal() {
     apiFetch("/warehouses/"),
     apiFetch("/catalog/products/"),
   ]);
+  const supList = sups.results || [];
+  const whList = whs.results || [];
+  const prodList = prods.results || [];
+  if (supList.length === 0 || whList.length === 0 || prodList.length === 0) {
+    showToast(t("needOrderPrereqs"));
+    return;
+  }
   openEntityModal(
     t("addOrder"),
     [
       { name: "order_number", label: t("orderNumber"), required: true, value: `PO-${Date.now().toString().slice(-6)}` },
-      { name: "supplier", label: t("supplier"), type: "select", required: true, options: (sups.results || []).map((s) => ({ value: s.id, label: s.name })) },
-      { name: "warehouse", label: t("warehouse"), type: "select", required: true, options: (whs.results || []).map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) },
-      { name: "product", label: t("product"), type: "select", required: true, options: (prods.results || []).map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` })) },
+      { name: "supplier", label: t("supplier"), type: "select", required: true, options: supList.map((s) => ({ value: s.id, label: s.name })) },
+      { name: "warehouse", label: t("warehouse"), type: "select", required: true, options: whList.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) },
+      { name: "product", label: t("product"), type: "select", required: true, options: prodList.map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` })) },
       { name: "quantity", label: t("quantity"), type: "number", step: "0.001", min: "0.001", required: true, value: "10" },
       { name: "unit_cost", label: t("costPrice"), type: "number", step: "0.01", min: "0", required: true, value: "100.00" },
     ],
