@@ -4,6 +4,8 @@ from django.urls import path
 
 from apps.analytics.views import (
     AnalyticsSummaryView,
+    ExportJobCreateView,
+    ExportJobDetailView,
     LowStockAnalyticsView,
     TopMovingAnalyticsView,
     ValuationByWarehouseView,
@@ -18,4 +20,6 @@ urlpatterns = [
         ValuationByWarehouseView.as_view(),
         name="analytics-valuation-by-warehouse",
     ),
+    path("exports/", ExportJobCreateView.as_view(), name="analytics-export-create"),
+    path("exports/<uuid:job_id>/", ExportJobDetailView.as_view(), name="analytics-export-detail"),
 ]

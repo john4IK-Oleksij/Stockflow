@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Value
 from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -15,6 +16,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import CustomUser
+from apps.analytics.models import ExportJob
+from apps.analytics.serializers import ExportJobCreateSerializer, ExportJobSerializer
+from apps.analytics.tasks import generate_stock_export_task
 from apps.catalog.models import Product
 from apps.inventory.models import StockBatch, StockMovement
 from apps.organizations.models import Organization
@@ -230,3 +235,42 @@ class ValuationByWarehouseView(APIView):
             for r in rows
         ]
         return Response(data, status=status.HTTP_200_OK)
+
+
+class ExportJobCreateView(APIView):
+    """Create an async stock export job and dispatch it to Celery."""
+
+    permission_classes = (IsOrgViewer,)
+
+    @extend_schema(
+        request=ExportJobCreateSerializer,
+        responses={202: ExportJobSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        org: Organization = request.organization  # type: ignore[attr-defined]
+        user: CustomUser = request.user  # type: ignore[assignment]
+        serializer = ExportJobCreateSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+
+        job = ExportJob.objects.create(
+            organization=org,
+            created_by=user,
+            export_format=serializer.validated_data["format"],
+            warehouse=serializer.validated_data.get("warehouse"),
+            status=ExportJob.Status.PENDING,
+        )
+        generate_stock_export_task.delay(str(job.id))
+        job.refresh_from_db()
+        return Response(ExportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+class ExportJobDetailView(APIView):
+    """Poll status and retrieve generated report for an ExportJob."""
+
+    permission_classes = (IsOrgViewer,)
+
+    @extend_schema(responses={200: ExportJobSerializer})
+    def get(self, request: Request, job_id: str) -> Response:
+        org: Organization = request.organization  # type: ignore[attr-defined]
+        job = get_object_or_404(ExportJob.objects.for_org(org), pk=job_id)
+        return Response(ExportJobSerializer(job).data, status=status.HTTP_200_OK)
