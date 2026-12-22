@@ -517,3 +517,10 @@
   box-shadow: var(--shadow-sm);
   z-index: 100;
 }
+
+.auth-screen[hidden],
+.shell[hidden],
+.form__group[hidden],
+.toast[hidden] {
+  display: none;
+}
