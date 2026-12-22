@@ -2,32 +2,178 @@
 
 const API_BASE = "/api/v1";
 
+const I18N = {
+  pl: {
+    authSubtitle: "Zaloguj się do panelu magazynowego",
+    email: "E-mail",
+    password: "Hasło",
+    signIn: "Zaloguj się",
+    signOut: "Wyloguj",
+    searchPlaceholder: "Szukaj SKU, nazwy...",
+    themeToggle: "Jasny / Ciemny",
+    navDashboard: "Panel",
+    navProducts: "Produkty",
+    navWarehouses: "Magazyny",
+    navOrders: "Zakupy",
+    navSuppliers: "Dostawcy",
+    navMovements: "Ruch towarów",
+    navAnalytics: "Analityka",
+    navTeam: "Zespół",
+    navAudit: "Dziennik zdarzeń",
+    navSettings: "Ustawienia",
+    kpiSkus: "Aktywne SKU",
+    kpiValuation: "Wartość zapasów (FIFO)",
+    kpiLowStock: "Niskie stany",
+    kpiUnits: "Jednostki na stanie",
+    newMovement: "Operacja magazynowa",
+    exportCsv: "Eksport CSV",
+    lowStockTitle: "Uwaga: niskie stany",
+    recentOrdersTitle: "Ostatnie zamówienia zakupu",
+    valuationByWhTitle: "Wartość wg magazynu",
+    movementType: "Typ operacji",
+    product: "Produkt",
+    warehouse: "Magazyn",
+    targetWarehouse: "Magazyn docelowy",
+    quantity: "Ilość",
+    cancel: "Anuluj",
+    save: "Zapisz",
+    sku: "SKU",
+    name: "Nazwa",
+    unit: "Jedn.",
+    stock: "Stan",
+    minLevel: "Minimum",
+    deficit: "Deficyt",
+    code: "Kod",
+    status: "Status",
+    action: "Akcja",
+    supplier: "Dostawca",
+    orderNumber: "Nr zamówienia",
+    role: "Rola",
+    date: "Data",
+    actor: "Użytkownik",
+    entity: "Obiekt",
+    empty: "Brak danych",
+    movementSaved: "Operacja magazynowa zapisana",
+    exportReady: "Eksport CSV gotowy",
+    orgSettingsTitle: "Ustawienia organizacji",
+    orgName: "Nazwa firmy",
+    currency: "Waluta (3 znaki)",
+    saved: "Zapisano zmiany",
+  },
+  uk: {
+    authSubtitle: "Увійдіть до складського кабінету",
+    email: "E-mail",
+    password: "Пароль",
+    signIn: "Увійти",
+    signOut: "Вийти",
+    searchPlaceholder: "Пошук SKU, назви...",
+    themeToggle: "Світла / Темна",
+    navDashboard: "Панель",
+    navProducts: "Товари",
+    navWarehouses: "Склади",
+    navOrders: "Закупівлі",
+    navSuppliers: "Постачальники",
+    navMovements: "Рух товарів",
+    navAnalytics: "Аналітика",
+    navTeam: "Команда",
+    navAudit: "Журнал дій",
+    navSettings: "Налаштування",
+    kpiSkus: "Активні SKU",
+    kpiValuation: "Вартість залишків (FIFO)",
+    kpiLowStock: "Низькі залишки",
+    kpiUnits: "Одиниць на складі",
+    newMovement: "Операція зі складом",
+    exportCsv: "Експорт CSV",
+    lowStockTitle: "Увага: низькі залишки",
+    recentOrdersTitle: "Останні закупівлі",
+    valuationByWhTitle: "Оцінка по складах",
+    movementType: "Тип операції",
+    product: "Товар",
+    warehouse: "Склад",
+    targetWarehouse: "Склад призначення",
+    quantity: "Кількість",
+    cancel: "Скасувати",
+    save: "Зберегти",
+    sku: "SKU",
+    name: "Назва",
+    unit: "Од.",
+    stock: "Залишок",
+    minLevel: "Мінімум",
+    deficit: "Дефіцит",
+    code: "Код",
+    status: "Статус",
+    action: "Дія",
+    supplier: "Постачальник",
+    orderNumber: "№ замовлення",
+    role: "Роль",
+    date: "Дата",
+    actor: "Користувач",
+    entity: "Сутність",
+    empty: "Немає даних",
+    movementSaved: "Операцію збережено",
+    exportReady: "Експорт CSV готовий",
+    orgSettingsTitle: "Налаштування організації",
+    orgName: "Назва компанії",
+    currency: "Валюта (3 літери)",
+    saved: "Зміни збережено",
+  },
+};
+
 const state = {
+  lang: localStorage.getItem("sf_lang") || "pl",
+  theme: localStorage.getItem("sf_theme") || "light",
   accessToken: sessionStorage.getItem("sf_access") || "",
-  refreshToken: sessionStorage.getItem("sf_refresh") || "",
   orgId: sessionStorage.getItem("sf_org_id") || "",
+  currentView: "dashboard",
+  search: "",
+  products: [],
+  warehouses: [],
 };
 
 const els = {
-  authSection: document.getElementById("auth-section"),
-  dashboardSection: document.getElementById("dashboard-section"),
+  authScreen: document.getElementById("auth-screen"),
+  appShell: document.getElementById("app-shell"),
   loginForm: document.getElementById("login-form"),
   orgSelect: document.getElementById("org-select"),
+  viewTitle: document.getElementById("view-title"),
+  viewContainer: document.getElementById("view-container"),
+  globalSearch: document.getElementById("global-search"),
+  langToggle: document.getElementById("lang-toggle"),
+  themeToggle: document.getElementById("theme-toggle"),
+  userLabel: document.getElementById("user-label"),
   logoutBtn: document.getElementById("logout-btn"),
-  kpiSkus: document.getElementById("kpi-skus"),
-  kpiValuation: document.getElementById("kpi-valuation"),
-  kpiLowStock: document.getElementById("kpi-low-stock"),
-  balancesTbody: document.getElementById("balances-tbody"),
-  poTbody: document.getElementById("po-tbody"),
-  movementModal: document.getElementById("movement-modal"),
-  movementForm: document.getElementById("movement-form"),
-  openMovementBtn: document.getElementById("open-movement-btn"),
-  closeMovementBtn: document.getElementById("close-movement-btn"),
+  mvModal: document.getElementById("movement-modal"),
+  mvForm: document.getElementById("movement-form"),
+  mvType: document.getElementById("mv-type"),
+  mvProduct: document.getElementById("mv-product"),
+  mvWarehouse: document.getElementById("mv-warehouse"),
+  mvTargetGroup: document.getElementById("mv-target-group"),
+  mvTargetWarehouse: document.getElementById("mv-target-warehouse"),
+  closeMvModal: document.getElementById("close-mv-modal"),
   toast: document.getElementById("toast"),
 };
 
-function showToast(message) {
-  els.toast.textContent = message;
+function t(key) {
+  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.pl[key] || key;
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", state.theme);
+}
+
+function applyTranslations() {
+  document.documentElement.lang = state.lang;
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    el.textContent = t(el.dataset.i18n);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  }
+  els.langToggle.textContent = state.lang === "pl" ? "PL → UK" : "UK → PL";
+}
+
+function showToast(msg) {
+  els.toast.textContent = msg;
   els.toast.hidden = false;
   window.setTimeout(() => {
     els.toast.hidden = true;
@@ -45,101 +191,459 @@ async function apiFetch(path, options = {}) {
   if (state.orgId) {
     headers["X-Organization-ID"] = state.orgId;
   }
-
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (response.status === 204) {
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 204) {
     return null;
   }
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.detail || "Request failed");
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || JSON.stringify(data));
   }
   return data;
 }
 
-function createCell(text) {
-  const td = document.createElement("td");
-  td.textContent = String(text ?? "");
-  return td;
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = String(text);
+  }
+  return node;
 }
 
-async function loadDashboard() {
-  if (!state.orgId) {
-    return;
+function statusBadge(status) {
+  const map = {
+    RECEIVED: "badge--success",
+    IN: "badge--success",
+    APPROVED: "badge--info",
+    ORDERED: "badge--warn",
+    TRANSFER: "badge--info",
+    OUT: "badge--warn",
+    CANCELLED: "badge--danger",
+    DRAFT: "badge--neutral",
+  };
+  return el("span", `badge ${map[status] || "badge--neutral"}`, status);
+}
+
+function buildTable(headers, rows) {
+  const wrap = el("div", "table-wrap");
+  const table = el("table", "table");
+  const thead = document.createElement("thead");
+  const trHead = document.createElement("tr");
+  for (const h of headers) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = h;
+    trHead.appendChild(th);
   }
-  const [summary, balances, orders] = await Promise.all([
+  thead.appendChild(trHead);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  if (rows.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = headers.length;
+    td.textContent = t("empty");
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    for (const cells of rows) {
+      const tr = document.createElement("tr");
+      for (const cell of cells) {
+        const td = document.createElement("td");
+        if (cell instanceof Node) {
+          td.appendChild(cell);
+        } else {
+          td.textContent = String(cell ?? "");
+        }
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  return wrap;
+}
+
+async function openMovementModal() {
+  const [prods, whs] = await Promise.all([
+    apiFetch("/catalog/products/"),
+    apiFetch("/warehouses/"),
+  ]);
+  state.products = prods.results || [];
+  state.warehouses = whs.results || [];
+
+  els.mvProduct.replaceChildren();
+  for (const p of state.products) {
+    const opt = el("option", "", `${p.sku} — ${p.name}`);
+    opt.value = p.id;
+    els.mvProduct.appendChild(opt);
+  }
+  els.mvWarehouse.replaceChildren();
+  els.mvTargetWarehouse.replaceChildren();
+  for (const w of state.warehouses) {
+    const o1 = el("option", "", `${w.code} — ${w.name}`);
+    o1.value = w.id;
+    els.mvWarehouse.appendChild(o1);
+    const o2 = el("option", "", `${w.code} — ${w.name}`);
+    o2.value = w.id;
+    els.mvTargetWarehouse.appendChild(o2);
+  }
+  els.mvModal.showModal();
+}
+
+async function renderDashboard() {
+  const [summary, lowStock, valuation, orders] = await Promise.all([
     apiFetch("/analytics/summary/"),
-    apiFetch("/warehouses/balances/"),
+    apiFetch("/analytics/low-stock/"),
+    apiFetch("/analytics/valuation-by-warehouse/"),
     apiFetch("/procurement/orders/"),
   ]);
 
-  els.kpiSkus.textContent = String(summary.active_skus);
-  els.kpiValuation.textContent = `${summary.total_valuation} ${summary.currency}`;
-  els.kpiLowStock.textContent = String(summary.low_stock_skus);
+  const toolbar = el("div", "toolbar");
+  const grp = el("div", "toolbar__group");
+  const mvBtn = el("button", "btn btn--primary", `+ ${t("newMovement")}`);
+  mvBtn.type = "button";
+  mvBtn.addEventListener("click", () => openMovementModal().catch((e) => showToast(e.message)));
 
-  els.balancesTbody.replaceChildren();
-  for (const row of balances.results || []) {
-    const tr = document.createElement("tr");
-    tr.append(
-      createCell(`${row.warehouse_code} (${row.warehouse_name})`),
-      createCell(row.product_sku),
-      createCell(row.product_name),
-      createCell(`${row.quantity} ${row.product_unit}`),
-      createCell(row.min_stock_level),
-    );
-    els.balancesTbody.appendChild(tr);
+  const expBtn = el("button", "btn", t("exportCsv"));
+  expBtn.type = "button";
+  expBtn.addEventListener("click", async () => {
+    try {
+      const job = await apiFetch("/analytics/exports/", {
+        method: "POST",
+        body: JSON.stringify({ format: "csv" }),
+      });
+      showToast(`${t("exportReady")}: ${job.file_name || job.status}`);
+    } catch (e) {
+      showToast(e.message);
+    }
+  });
+  grp.append(mvBtn, expBtn);
+  toolbar.appendChild(grp);
+
+  const kpis = el("div", "kpi-grid");
+  const kpiItems = [
+    [t("kpiSkus"), summary.active_skus],
+    [t("kpiValuation"), `${summary.total_valuation} ${summary.currency}`],
+    [t("kpiLowStock"), summary.low_stock_skus],
+    [t("kpiUnits"), summary.total_stock_units],
+  ];
+  for (const [label, val] of kpiItems) {
+    const card = el("article", "kpi-card");
+    card.append(el("h2", "kpi-card__label", label), el("p", "kpi-card__value", val));
+    kpis.appendChild(card);
   }
 
-  els.poTbody.replaceChildren();
-  for (const po of orders.results || []) {
-    const tr = document.createElement("tr");
-    const actionCell = document.createElement("td");
-    const nextAction =
-      po.status === "DRAFT"
-        ? { label: "Approve", path: "approve" }
-        : po.status === "APPROVED"
-          ? { label: "Order", path: "order" }
-          : po.status === "ORDERED"
-            ? { label: "Receive", path: "receive" }
-            : null;
+  const grid = el("div", "dashboard-grid");
 
-    if (nextAction) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn btn--secondary";
-      btn.textContent = nextAction.label;
-      btn.addEventListener("click", async () => {
-        try {
-          await apiFetch(`/procurement/orders/${po.id}/${nextAction.path}/`, { method: "POST" });
-          showToast(`Order ${po.order_number}: ${nextAction.label} succeeded`);
-          await loadDashboard();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-      actionCell.appendChild(btn);
-    } else {
-      actionCell.textContent = "—";
-    }
+  // Low stock panel
+  const lowPanel = el("section", "panel");
+  lowPanel.append(
+    el("div", "panel__header"),
+    buildTable(
+      [t("sku"), t("name"), t("stock"), t("minLevel"), t("deficit")],
+      lowStock.slice(0, 6).map((r) => [
+        r.sku,
+        r.name,
+        `${r.total_stock} ${r.unit}`,
+        r.min_stock_level,
+        el("span", "badge badge--danger", r.deficit),
+      ]),
+    ),
+  );
+  lowPanel.firstChild.appendChild(el("h2", "panel__title", t("lowStockTitle")));
 
-    tr.append(
-      createCell(po.order_number),
-      createCell(po.supplier_name),
-      createCell(po.warehouse_code),
-      createCell(po.status),
-      actionCell,
+  // Valuation bar panel
+  const valPanel = el("section", "panel");
+  const valHeader = el("div", "panel__header");
+  valHeader.appendChild(el("h2", "panel__title", t("valuationByWhTitle")));
+  const barList = el("div", "bar-list");
+  const maxVal = Math.max(1, ...valuation.map((v) => Number(v.total_valuation) || 0));
+  for (const v of valuation) {
+    const row = el("div", "bar-list__row");
+    const meta = el("div", "bar-list__meta");
+    meta.append(
+      el("span", "", `${v.code} — ${v.name}`),
+      el("span", "", `${v.total_valuation} ${v.currency}`),
     );
-    els.poTbody.appendChild(tr);
+    const track = el("div", "bar-list__track");
+    const fill = el("div", "bar-list__fill");
+    const pct = Math.round(((Number(v.total_valuation) || 0) / maxVal) * 100);
+    fill.dataset.pct = String(pct);
+    track.appendChild(fill);
+    row.append(meta, track);
+    barList.appendChild(row);
+  }
+  valPanel.append(valHeader, barList);
+
+  grid.append(lowPanel, valPanel);
+
+  // Recent orders
+  const poPanel = el("section", "panel");
+  const poHeader = el("div", "panel__header");
+  poHeader.appendChild(el("h2", "panel__title", t("recentOrdersTitle")));
+  poPanel.append(
+    poHeader,
+    buildTable(
+      [t("orderNumber"), t("supplier"), t("warehouse"), t("status")],
+      (orders.results || []).slice(0, 6).map((o) => [
+        o.order_number,
+        o.supplier_name,
+        o.warehouse_code,
+        statusBadge(o.status),
+      ]),
+    ),
+  );
+
+  els.viewContainer.replaceChildren(toolbar, kpis, grid, poPanel);
+}
+
+async function renderProducts() {
+  const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
+  const data = await apiFetch(`/catalog/products/${q}`);
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("sku"), t("name"), t("unit"), t("stock"), t("minLevel")],
+      (data.results || []).map((p) => [
+        p.sku,
+        p.name,
+        p.unit,
+        p.total_stock,
+        p.min_stock_level,
+      ]),
+    ),
+  );
+  els.viewContainer.replaceChildren(panel);
+}
+
+async function renderWarehouses() {
+  const [whs, bals] = await Promise.all([
+    apiFetch("/warehouses/"),
+    apiFetch("/warehouses/balances/"),
+  ]);
+  const p1 = el("section", "panel");
+  p1.appendChild(
+    buildTable(
+      [t("code"), t("name"), t("status")],
+      (whs.results || []).map((w) => [w.code, w.name, w.is_active ? "ACTIVE" : "INACTIVE"]),
+    ),
+  );
+  const p2 = el("section", "panel");
+  p2.appendChild(
+    buildTable(
+      [t("warehouse"), t("sku"), t("product"), t("stock"), t("minLevel")],
+      (bals.results || []).map((b) => [
+        b.warehouse_code,
+        b.product_sku,
+        b.product_name,
+        `${b.quantity} ${b.product_unit}`,
+        b.min_stock_level,
+      ]),
+    ),
+  );
+  els.viewContainer.replaceChildren(p1, p2);
+}
+
+async function renderOrders() {
+  const data = await apiFetch("/procurement/orders/");
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("orderNumber"), t("supplier"), t("warehouse"), t("status"), t("action")],
+      (data.results || []).map((o) => {
+        const next =
+          o.status === "DRAFT"
+            ? { label: "Approve", path: "approve" }
+            : o.status === "APPROVED"
+              ? { label: "Order", path: "order" }
+              : o.status === "ORDERED"
+                ? { label: "Receive", path: "receive" }
+                : null;
+        let actionNode = "—";
+        if (next) {
+          const btn = el("button", "btn btn--sm btn--primary", next.label);
+          btn.type = "button";
+          btn.addEventListener("click", async () => {
+            try {
+              await apiFetch(`/procurement/orders/${o.id}/${next.path}/`, { method: "POST" });
+              showToast(`${o.order_number}: ${next.label}`);
+              await renderCurrentView();
+            } catch (e) {
+              showToast(e.message);
+            }
+          });
+          actionNode = btn;
+        }
+        return [o.order_number, o.supplier_name, o.warehouse_code, statusBadge(o.status), actionNode];
+      }),
+    ),
+  );
+  els.viewContainer.replaceChildren(panel);
+}
+
+async function renderSuppliers() {
+  const data = await apiFetch("/procurement/suppliers/");
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("name"), t("email"), t("status")],
+      (data.results || []).map((s) => [s.name, s.email || "—", s.is_active ? "ACTIVE" : "INACTIVE"]),
+    ),
+  );
+  els.viewContainer.replaceChildren(panel);
+}
+
+async function renderMovements() {
+  const data = await apiFetch("/inventory/movements/");
+  const toolbar = el("div", "toolbar");
+  const btn = el("button", "btn btn--primary", `+ ${t("newMovement")}`);
+  btn.type = "button";
+  btn.addEventListener("click", () => openMovementModal().catch((e) => showToast(e.message)));
+  toolbar.appendChild(btn);
+
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("date"), t("movementType"), t("sku"), t("quantity"), t("actor")],
+      (data.results || []).map((m) => [
+        m.created_at.slice(0, 16).replace("T", " "),
+        statusBadge(m.movement_type),
+        m.product_sku,
+        m.quantity,
+        m.performed_by_email,
+      ]),
+    ),
+  );
+  els.viewContainer.replaceChildren(toolbar, panel);
+}
+
+async function renderAnalytics() {
+  const [top, val] = await Promise.all([
+    apiFetch("/analytics/top-moving/?days=30"),
+    apiFetch("/analytics/valuation-by-warehouse/"),
+  ]);
+  const p1 = el("section", "panel");
+  p1.appendChild(
+    buildTable(
+      [t("sku"), t("name"), "OUT (30d)"],
+      top.map((r) => [r.sku, r.name, `${r.total_out} ${r.unit}`]),
+    ),
+  );
+  const p2 = el("section", "panel");
+  p2.appendChild(
+    buildTable(
+      [t("code"), t("name"), t("kpiUnits"), t("kpiValuation")],
+      val.map((v) => [v.code, v.name, v.total_units, `${v.total_valuation} ${v.currency}`]),
+    ),
+  );
+  els.viewContainer.replaceChildren(p1, p2);
+}
+
+async function renderTeam() {
+  const members = await apiFetch("/organizations/members/");
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("email"), t("name"), t("role"), t("status")],
+      members.map((m) => [
+        m.email,
+        m.full_name || "—",
+        statusBadge(m.role),
+        m.is_active ? "ACTIVE" : "INACTIVE",
+      ]),
+    ),
+  );
+  els.viewContainer.replaceChildren(panel);
+}
+
+async function renderAudit() {
+  const data = await apiFetch("/audit/logs/");
+  const panel = el("section", "panel");
+  panel.appendChild(
+    buildTable(
+      [t("date"), t("action"), t("entity"), t("actor")],
+      (data.results || []).map((a) => [
+        a.created_at.slice(0, 16).replace("T", " "),
+        statusBadge(a.action),
+        a.entity_type,
+        a.actor_email || "system",
+      ]),
+    ),
+  );
+  els.viewContainer.replaceChildren(panel);
+}
+
+async function renderSettings() {
+  const org = await apiFetch("/organizations/current/");
+  const panel = el("section", "panel");
+  panel.appendChild(el("h2", "panel__title", t("orgSettingsTitle")));
+  const form = el("form", "form");
+  const nameInput = el("input", "form__input");
+  nameInput.value = org.name;
+  const currInput = el("input", "form__input");
+  currInput.value = org.currency;
+  currInput.maxLength = 3;
+
+  const g1 = el("div", "form__group");
+  g1.append(el("label", "form__label", t("orgName")), nameInput);
+  const g2 = el("div", "form__group");
+  g2.append(el("label", "form__label", t("currency")), currInput);
+  const saveBtn = el("button", "btn btn--primary", t("save"));
+  saveBtn.type = "submit";
+  form.append(g1, g2, saveBtn);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/organizations/current/", {
+        method: "PATCH",
+        body: JSON.stringify({ name: nameInput.value, currency: currInput.value }),
+      });
+      showToast(t("saved"));
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  panel.appendChild(form);
+  els.viewContainer.replaceChildren(panel);
+}
+
+const VIEW_RENDERERS = {
+  dashboard: ["navDashboard", renderDashboard],
+  products: ["navProducts", renderProducts],
+  warehouses: ["navWarehouses", renderWarehouses],
+  orders: ["navOrders", renderOrders],
+  suppliers: ["navSuppliers", renderSuppliers],
+  movements: ["navMovements", renderMovements],
+  analytics: ["navAnalytics", renderAnalytics],
+  team: ["navTeam", renderTeam],
+  audit: ["navAudit", renderAudit],
+  settings: ["navSettings", renderSettings],
+};
+
+async function renderCurrentView() {
+  const [titleKey, fn] = VIEW_RENDERERS[state.currentView] || VIEW_RENDERERS.dashboard;
+  els.viewTitle.textContent = t(titleKey);
+  try {
+    await fn();
+  } catch (err) {
+    showToast(err.message);
   }
 }
 
 async function initSession() {
   const me = await apiFetch("/auth/me/");
+  els.userLabel.textContent = me.email;
   els.orgSelect.replaceChildren();
   for (const m of me.memberships || []) {
-    const opt = document.createElement("option");
+    const opt = el("option", "", `${m.organization_name} (${m.role})`);
     opt.value = m.organization_id;
-    opt.textContent = `${m.organization_name} (${m.role})`;
     els.orgSelect.appendChild(opt);
   }
   if (!state.orgId && me.memberships.length > 0) {
@@ -147,78 +651,115 @@ async function initSession() {
     sessionStorage.setItem("sf_org_id", state.orgId);
   }
   els.orgSelect.value = state.orgId;
-  els.authSection.hidden = true;
-  els.dashboardSection.hidden = false;
-  els.logoutBtn.hidden = false;
-  await loadDashboard();
+  els.authScreen.hidden = true;
+  els.appShell.hidden = false;
+  await renderCurrentView();
 }
 
-els.loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const email = document.getElementById("login-email").value;
-  const password = document.getElementById("login-password").value;
+// Event bindings
+els.loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
   try {
-    const tokens = await apiFetch("/auth/token/", {
+    const data = await apiFetch("/auth/token/", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({
+        email: document.getElementById("login-email").value,
+        password: document.getElementById("login-password").value,
+      }),
     });
-    state.accessToken = tokens.access;
-    state.refreshToken = tokens.refresh;
-    sessionStorage.setItem("sf_access", state.accessToken);
-    sessionStorage.setItem("sf_refresh", state.refreshToken);
+    state.accessToken = data.access;
+    sessionStorage.setItem("sf_access", data.access);
     await initSession();
   } catch (err) {
     showToast(err.message);
   }
 });
 
-els.orgSelect.addEventListener("change", async () => {
+els.orgSelect.addEventListener("change", () => {
   state.orgId = els.orgSelect.value;
   sessionStorage.setItem("sf_org_id", state.orgId);
-  await loadDashboard();
+  renderCurrentView();
 });
 
 els.logoutBtn.addEventListener("click", () => {
   sessionStorage.clear();
   state.accessToken = "";
-  state.refreshToken = "";
   state.orgId = "";
-  els.dashboardSection.hidden = true;
-  els.logoutBtn.hidden = true;
-  els.authSection.hidden = false;
+  els.appShell.hidden = true;
+  els.authScreen.hidden = false;
 });
 
-els.openMovementBtn.addEventListener("click", () => els.movementModal.showModal());
-els.closeMovementBtn.addEventListener("click", () => els.movementModal.close());
+els.langToggle.addEventListener("click", () => {
+  state.lang = state.lang === "pl" ? "uk" : "pl";
+  localStorage.setItem("sf_lang", state.lang);
+  applyTranslations();
+  if (state.accessToken) {
+    renderCurrentView();
+  }
+});
 
-els.movementForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const mType = document.getElementById("mv-type").value;
-  const product = document.getElementById("mv-product").value.trim();
-  const warehouse = document.getElementById("mv-warehouse").value.trim();
-  const quantity = document.getElementById("mv-qty").value;
+els.themeToggle.addEventListener("click", () => {
+  state.theme = state.theme === "light" ? "dark" : "light";
+  localStorage.setItem("sf_theme", state.theme);
+  applyTheme();
+});
 
+els.globalSearch.addEventListener("input", () => {
+  state.search = els.globalSearch.value.trim();
+  if (state.currentView === "products") {
+    renderProducts();
+  }
+});
+
+for (const btn of document.querySelectorAll(".sidebar__link")) {
+  btn.addEventListener("click", () => {
+    for (const b of document.querySelectorAll(".sidebar__link")) {
+      b.classList.remove("sidebar__link--active");
+    }
+    btn.classList.add("sidebar__link--active");
+    state.currentView = btn.dataset.view;
+    renderCurrentView();
+  });
+}
+
+els.mvType.addEventListener("change", () => {
+  els.mvTargetGroup.hidden = els.mvType.value !== "TRANSFER";
+});
+
+els.closeMvModal.addEventListener("click", () => els.mvModal.close());
+
+els.mvForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const mType = els.mvType.value;
   const payload = {
     movement_type: mType,
-    product,
-    quantity,
-    ...(mType === "IN" ? { target_warehouse: warehouse } : { source_warehouse: warehouse }),
+    product: els.mvProduct.value,
+    quantity: document.getElementById("mv-qty").value,
   };
-
+  if (mType === "IN") {
+    payload.target_warehouse = els.mvWarehouse.value;
+  } else if (mType === "OUT") {
+    payload.source_warehouse = els.mvWarehouse.value;
+  } else {
+    payload.source_warehouse = els.mvWarehouse.value;
+    payload.target_warehouse = els.mvTargetWarehouse.value;
+  }
   try {
     await apiFetch("/inventory/movements/", {
       method: "POST",
       headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify(payload),
     });
-    els.movementModal.close();
-    showToast("Stock movement recorded");
-    await loadDashboard();
+    els.mvModal.close();
+    showToast(t("movementSaved"));
+    await renderCurrentView();
   } catch (err) {
     showToast(err.message);
   }
 });
 
+applyTheme();
+applyTranslations();
 if (state.accessToken) {
   initSession().catch(() => {
     sessionStorage.clear();

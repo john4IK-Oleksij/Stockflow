@@ -1,127 +1,107 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pl" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockFlow — Multi-Tenant Inventory &amp; Procurement</title>
-  <link rel="stylesheet" href="static/css/main.css">
+  <title>StockFlow — Zarządzanie magazynem B2B</title>
+  <link rel="stylesheet" href="/static/css/main.css">
 </head>
-<body class="page">
-  <header class="topbar">
-    <div class="topbar__brand">StockFlow</div>
-    <div class="topbar__controls">
-      <label class="topbar__label" for="org-select">Organization:</label>
-      <select id="org-select" class="topbar__select" aria-label="Select organization"></select>
-      <button id="logout-btn" class="btn btn--secondary" type="button" hidden>Sign out</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <section id="auth-section" class="card card--narrow" aria-labelledby="auth-title">
-      <h1 id="auth-title" class="card__title">Sign in to StockFlow</h1>
+<body class="app">
+  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading">
+    <div class="auth-card">
+      <h1 id="auth-heading" class="auth-card__brand">StockFlow</h1>
+      <p class="auth-card__subtitle" data-i18n="authSubtitle">Zaloguj się do panelu magazynowego</p>
       <form id="login-form" class="form">
         <div class="form__group">
-          <label class="form__label" for="login-email">Email</label>
+          <label class="form__label" for="login-email" data-i18n="email">E-mail</label>
           <input id="login-email" class="form__input" type="email" required autocomplete="email">
         </div>
         <div class="form__group">
-          <label class="form__label" for="login-password">Password</label>
+          <label class="form__label" for="login-password" data-i18n="password">Hasło</label>
           <input id="login-password" class="form__input" type="password" required autocomplete="current-password">
         </div>
-        <button class="btn btn--primary" type="submit">Sign in</button>
+        <button class="btn btn--primary" type="submit" data-i18n="signIn">Zaloguj się</button>
       </form>
-    </section>
+    </div>
+  </section>
 
-    <section id="dashboard-section" class="dashboard" hidden>
-      <div class="kpi-grid" aria-label="Key Performance Indicators">
-        <article class="kpi-card">
-          <h2 class="kpi-card__label">Active SKUs</h2>
-          <p id="kpi-skus" class="kpi-card__value">0</p>
-        </article>
-        <article class="kpi-card">
-          <h2 class="kpi-card__label">Total Valuation</h2>
-          <p id="kpi-valuation" class="kpi-card__value">0.00</p>
-        </article>
-        <article class="kpi-card">
-          <h2 class="kpi-card__label">Low-Stock Alerts</h2>
-          <p id="kpi-low-stock" class="kpi-card__value">0</p>
-        </article>
+  <div id="app-shell" class="shell" hidden>
+    <aside class="sidebar" aria-label="Menu główne">
+      <div class="sidebar__brand">
+        <span class="sidebar__logo" aria-hidden="true">SF</span>
+        <span>StockFlow</span>
       </div>
 
-      <section class="card" aria-labelledby="balances-title">
-        <div class="card__header">
-          <h2 id="balances-title" class="card__title">Stock Balances</h2>
-          <button id="open-movement-btn" class="btn btn--primary" type="button">New Movement</button>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Warehouse</th>
-                <th scope="col">SKU</th>
-                <th scope="col">Product</th>
-                <th scope="col">Quantity</th>
-                <th scope="col">Min Level</th>
-              </tr>
-            </thead>
-            <tbody id="balances-tbody"></tbody>
-          </table>
-        </div>
-      </section>
+      <div class="sidebar__org">
+        <select id="org-select" class="sidebar__select" aria-label="Organizacja"></select>
+      </div>
 
-      <section class="card" aria-labelledby="po-title">
-        <div class="card__header">
-          <h2 id="po-title" class="card__title">Purchase Orders</h2>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Order #</th>
-                <th scope="col">Supplier</th>
-                <th scope="col">Warehouse</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody id="po-tbody"></tbody>
-          </table>
-        </div>
-      </section>
-    </section>
-  </main>
+      <nav class="sidebar__nav" aria-label="Nawigacja">
+        <button class="sidebar__link sidebar__link--active" type="button" data-view="dashboard" data-i18n="navDashboard">Panel</button>
+        <button class="sidebar__link" type="button" data-view="products" data-i18n="navProducts">Produkty</button>
+        <button class="sidebar__link" type="button" data-view="warehouses" data-i18n="navWarehouses">Magazyny</button>
+        <button class="sidebar__link" type="button" data-view="orders" data-i18n="navOrders">Zakupy</button>
+        <button class="sidebar__link" type="button" data-view="suppliers" data-i18n="navSuppliers">Dostawcy</button>
+        <button class="sidebar__link" type="button" data-view="movements" data-i18n="navMovements">Ruch towarów</button>
+        <button class="sidebar__link" type="button" data-view="analytics" data-i18n="navAnalytics">Analityka</button>
+        <button class="sidebar__link" type="button" data-view="team" data-i18n="navTeam">Zespół</button>
+        <button class="sidebar__link" type="button" data-view="audit" data-i18n="navAudit">Dziennik zdarzeń</button>
+        <button class="sidebar__link" type="button" data-view="settings" data-i18n="navSettings">Ustawienia</button>
+      </nav>
+    </aside>
 
-  <dialog id="movement-modal" class="modal" aria-labelledby="modal-title">
+    <div class="workspace">
+      <header class="topbar">
+        <h1 id="view-title" class="topbar__title" data-i18n="navDashboard">Panel</h1>
+        <div class="topbar__actions">
+          <input id="global-search" class="topbar__search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Szukaj SKU, nazwy...">
+          <button id="lang-toggle" class="btn btn--sm" type="button">PL / UK</button>
+          <button id="theme-toggle" class="btn btn--sm" type="button" data-i18n="themeToggle">Motyw</button>
+          <span id="user-label" class="topbar__user"></span>
+          <button id="logout-btn" class="btn btn--sm" type="button" data-i18n="signOut">Wyloguj</button>
+        </div>
+      </header>
+
+      <main id="view-container" class="content"></main>
+    </div>
+  </div>
+
+  <dialog id="movement-modal" class="modal" aria-labelledby="mv-modal-title">
     <form id="movement-form" class="form">
-      <h2 id="modal-title" class="card__title">Record Stock Movement</h2>
+      <h2 id="mv-modal-title" class="panel__title" data-i18n="newMovement">Operacja magazynowa</h2>
       <div class="form__group">
-        <label class="form__label" for="mv-type">Type</label>
+        <label class="form__label" for="mv-type" data-i18n="movementType">Typ</label>
         <select id="mv-type" class="form__input" required>
-          <option value="IN">IN (Receipt)</option>
-          <option value="OUT">OUT (Write-off)</option>
+          <option value="IN">IN</option>
+          <option value="OUT">OUT</option>
+          <option value="TRANSFER">TRANSFER</option>
         </select>
       </div>
       <div class="form__group">
-        <label class="form__label" for="mv-product">Product ID (UUID)</label>
-        <input id="mv-product" class="form__input" type="text" required>
+        <label class="form__label" for="mv-product" data-i18n="product">Produkt</label>
+        <select id="mv-product" class="form__input" required></select>
       </div>
       <div class="form__group">
-        <label class="form__label" for="mv-warehouse">Warehouse ID (UUID)</label>
-        <input id="mv-warehouse" class="form__input" type="text" required>
+        <label class="form__label" for="mv-warehouse" data-i18n="warehouse">Magazyn</label>
+        <select id="mv-warehouse" class="form__input" required></select>
+      </div>
+      <div id="mv-target-group" class="form__group" hidden>
+        <label class="form__label" for="mv-target-warehouse" data-i18n="targetWarehouse">Magazyn docelowy</label>
+        <select id="mv-target-warehouse" class="form__input"></select>
       </div>
       <div class="form__group">
-        <label class="form__label" for="mv-qty">Quantity</label>
+        <label class="form__label" for="mv-qty" data-i18n="quantity">Ilość</label>
         <input id="mv-qty" class="form__input" type="number" step="0.001" min="0.001" required>
       </div>
       <div class="modal__actions">
-        <button id="close-movement-btn" class="btn btn--secondary" type="button">Cancel</button>
-        <button class="btn btn--primary" type="submit">Submit</button>
+        <button id="close-mv-modal" class="btn" type="button" data-i18n="cancel">Anuluj</button>
+        <button class="btn btn--primary" type="submit" data-i18n="save">Zapisz</button>
       </div>
     </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="static/js/app.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
 </body>
 </html>
