@@ -91,7 +91,7 @@ All stock mutations MUST go through `InventoryService`:
 ---
 
 ## Acceptance Criteria
-- [ ] `OUT` or `TRANSFER` exceeding available balance returns `409 Conflict` and leaves DB unchanged.
-- [ ] Sending the same `POST /api/v1/inventory/movements/` twice with the same `Idempotency-Key` increments stock only **once** and returns `Idempotent-Replayed: true` on the second call.
-- [ ] Reusing an `Idempotency-Key` with a different `quantity` returns `422`.
-- [ ] `StockMovement` cannot be updated or deleted via API (`405 Method Not Allowed`).
+- [x] `OUT` or `TRANSFER` exceeding available balance returns `409 Conflict` and leaves DB unchanged.
+- [x] Sending the same `POST /api/v1/inventory/movements/` twice with the same `Idempotency-Key` increments stock only **once** and returns `Idempotent-Replayed: true` on the second call.
+- [x] Reusing an `Idempotency-Key` with a different `quantity` returns `422`.
+- [x] `StockMovement` cannot be updated or deleted via API (`405 Method Not Allowed`).
