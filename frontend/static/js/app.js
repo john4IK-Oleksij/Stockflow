@@ -8,6 +8,20 @@ const I18N = {
     email: "E-mail",
     password: "Hasło",
     signIn: "Zaloguj się",
+    registerTab: "Utwórz konto",
+    registerBtn: "Zarejestruj się",
+    fullName: "Imię i nazwisko",
+    registeredOk: "Konto utworzone — logowanie...",
+    addCategory: "Dodaj kategorię",
+    addProduct: "Dodaj produkt",
+    addWarehouse: "Dodaj magazyn",
+    addSupplier: "Dodaj dostawcę",
+    addOrder: "Nowe zamówienie zakupu",
+    addMember: "Dodaj członka zespołu",
+    address: "Adres",
+    phone: "Telefon",
+    costPrice: "Cena zakupu",
+    category: "Kategoria",
     signOut: "Wyloguj",
     searchPlaceholder: "Szukaj SKU, nazwy...",
     themeToggle: "Jasny / Ciemny",
@@ -68,6 +82,20 @@ const I18N = {
     email: "E-mail",
     password: "Пароль",
     signIn: "Увійти",
+    registerTab: "Реєстрація",
+    registerBtn: "Зареєструватися",
+    fullName: "Ім'я та прізвище",
+    registeredOk: "Акаунт створено — входимо...",
+    addCategory: "Додати категорію",
+    addProduct: "Додати товар",
+    addWarehouse: "Додати склад",
+    addSupplier: "Додати постачальника",
+    addOrder: "Нове замовлення постачальнику",
+    addMember: "Додати учасника команди",
+    address: "Адреса",
+    phone: "Телефон",
+    costPrice: "Ціна закупівлі",
+    category: "Категорія",
     signOut: "Вийти",
     searchPlaceholder: "Пошук SKU, назви...",
     themeToggle: "Світла / Темна",
@@ -140,6 +168,14 @@ const els = {
   authScreen: document.getElementById("auth-screen"),
   appShell: document.getElementById("app-shell"),
   loginForm: document.getElementById("login-form"),
+  registerForm: document.getElementById("register-form"),
+  tabLogin: document.getElementById("tab-login"),
+  tabRegister: document.getElementById("tab-register"),
+  entityModal: document.getElementById("entity-modal"),
+  entityModalTitle: document.getElementById("entity-modal-title"),
+  entityForm: document.getElementById("entity-form"),
+  entityFormFields: document.getElementById("entity-form-fields"),
+  closeEntityModal: document.getElementById("close-entity-modal"),
   orgSelect: document.getElementById("org-select"),
   viewTitle: document.getElementById("view-title"),
   viewContainer: document.getElementById("view-container"),
@@ -412,6 +448,17 @@ async function renderDashboard() {
 async function renderProducts() {
   const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
   const data = await apiFetch(`/catalog/products/${q}`);
+  const toolbar = el("div", "toolbar");
+  const grp = el("div", "toolbar__group");
+  const addProdBtn = el("button", "btn btn--primary", `+ ${t("addProduct")}`);
+  addProdBtn.type = "button";
+  addProdBtn.addEventListener("click", () => openProductModal().catch((e) => showToast(e.message)));
+  const addCatBtn = el("button", "btn", `+ ${t("addCategory")}`);
+  addCatBtn.type = "button";
+  addCatBtn.addEventListener("click", () => openCategoryModal());
+  grp.append(addProdBtn, addCatBtn);
+  toolbar.appendChild(grp);
+
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
@@ -425,7 +472,7 @@ async function renderProducts() {
       ]),
     ),
   );
-  els.viewContainer.replaceChildren(panel);
+  els.viewContainer.replaceChildren(toolbar, panel);
 }
 
 async function renderWarehouses() {
@@ -433,6 +480,12 @@ async function renderWarehouses() {
     apiFetch("/warehouses/"),
     apiFetch("/warehouses/balances/"),
   ]);
+  const toolbar = el("div", "toolbar");
+  const addWhBtn = el("button", "btn btn--primary", `+ ${t("addWarehouse")}`);
+  addWhBtn.type = "button";
+  addWhBtn.addEventListener("click", () => openWarehouseModal());
+  toolbar.appendChild(addWhBtn);
+
   const p1 = el("section", "panel");
   p1.appendChild(
     buildTable(
@@ -453,11 +506,17 @@ async function renderWarehouses() {
       ]),
     ),
   );
-  els.viewContainer.replaceChildren(p1, p2);
+  els.viewContainer.replaceChildren(toolbar, p1, p2);
 }
 
 async function renderOrders() {
   const data = await apiFetch("/procurement/orders/");
+  const toolbar = el("div", "toolbar");
+  const addPoBtn = el("button", "btn btn--primary", `+ ${t("addOrder")}`);
+  addPoBtn.type = "button";
+  addPoBtn.addEventListener("click", () => openOrderModal().catch((e) => showToast(e.message)));
+  toolbar.appendChild(addPoBtn);
+
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
@@ -490,11 +549,17 @@ async function renderOrders() {
       }),
     ),
   );
-  els.viewContainer.replaceChildren(panel);
+  els.viewContainer.replaceChildren(toolbar, panel);
 }
 
 async function renderSuppliers() {
   const data = await apiFetch("/procurement/suppliers/");
+  const toolbar = el("div", "toolbar");
+  const addSupBtn = el("button", "btn btn--primary", `+ ${t("addSupplier")}`);
+  addSupBtn.type = "button";
+  addSupBtn.addEventListener("click", () => openSupplierModal());
+  toolbar.appendChild(addSupBtn);
+
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
@@ -502,7 +567,7 @@ async function renderSuppliers() {
       (data.results || []).map((s) => [s.name, s.email || "—", s.is_active ? "ACTIVE" : "INACTIVE"]),
     ),
   );
-  els.viewContainer.replaceChildren(panel);
+  els.viewContainer.replaceChildren(toolbar, panel);
 }
 
 async function renderMovements() {
@@ -553,6 +618,12 @@ async function renderAnalytics() {
 
 async function renderTeam() {
   const members = await apiFetch("/organizations/members/");
+  const toolbar = el("div", "toolbar");
+  const addMemBtn = el("button", "btn btn--primary", `+ ${t("addMember")}`);
+  addMemBtn.type = "button";
+  addMemBtn.addEventListener("click", () => openMemberModal());
+  toolbar.appendChild(addMemBtn);
+
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
@@ -565,7 +636,7 @@ async function renderTeam() {
       ]),
     ),
   );
-  els.viewContainer.replaceChildren(panel);
+  els.viewContainer.replaceChildren(toolbar, panel);
 }
 
 async function renderAudit() {
@@ -719,6 +790,238 @@ async function initSession() {
   els.orgSelect.value = state.orgId;
   await renderCurrentView();
 }
+
+let currentEntitySubmit = null;
+
+function openEntityModal(title, fieldDefs, onSubmit) {
+  els.entityModalTitle.textContent = title;
+  els.entityFormFields.replaceChildren();
+  const inputs = {};
+  for (const def of fieldDefs) {
+    const grp = el("div", "form__group");
+    grp.appendChild(el("label", "form__label", def.label));
+    let field;
+    if (def.type === "select") {
+      field = el("select", "form__input");
+      for (const opt of def.options || []) {
+        const o = el("option", "", opt.label);
+        o.value = opt.value;
+        field.appendChild(o);
+      }
+    } else {
+      field = el("input", "form__input");
+      field.type = def.type || "text";
+      if (def.step) field.step = def.step;
+      if (def.min !== undefined) field.min = def.min;
+      if (def.value !== undefined) field.value = def.value;
+    }
+    if (def.required) field.required = true;
+    inputs[def.name] = field;
+    grp.appendChild(field);
+    els.entityFormFields.appendChild(grp);
+  }
+  currentEntitySubmit = async () => {
+    const values = {};
+    for (const [k, node] of Object.entries(inputs)) {
+      values[k] = node.value;
+    }
+    await onSubmit(values);
+  };
+  els.entityModal.showModal();
+}
+
+function openCategoryModal() {
+  openEntityModal(t("addCategory"), [{ name: "name", label: t("name"), required: true }], async (v) => {
+    await apiFetch("/catalog/categories/", { method: "POST", body: JSON.stringify({ name: v.name.trim() }) });
+    showToast(t("saved"));
+    await renderCurrentView();
+  });
+}
+
+async function openProductModal() {
+  const cats = await apiFetch("/catalog/categories/");
+  const catOpts = [{ value: "", label: "—" }, ...(cats.results || []).map((c) => ({ value: c.id, label: c.name }))];
+  openEntityModal(
+    t("addProduct"),
+    [
+      { name: "sku", label: t("sku"), required: true },
+      { name: "name", label: t("name"), required: true },
+      { name: "category", label: t("category"), type: "select", options: catOpts },
+      {
+        name: "unit",
+        label: t("unit"),
+        type: "select",
+        options: [
+          { value: "pcs", label: "pcs" },
+          { value: "kg", label: "kg" },
+          { value: "l", label: "l" },
+          { value: "box", label: "box" },
+        ],
+      },
+      { name: "min_stock_level", label: t("minLevel"), type: "number", step: "0.001", min: "0", value: "0" },
+      { name: "default_cost_price", label: t("costPrice"), type: "number", step: "0.01", min: "0", value: "0.00" },
+    ],
+    async (v) => {
+      const body = {
+        sku: v.sku.trim(),
+        name: v.name.trim(),
+        unit: v.unit,
+        min_stock_level: v.min_stock_level || "0",
+        default_cost_price: v.default_cost_price || "0.00",
+      };
+      if (v.category) body.category = v.category;
+      await apiFetch("/catalog/products/", { method: "POST", body: JSON.stringify(body) });
+      showToast(t("saved"));
+      await renderCurrentView();
+    },
+  );
+}
+
+function openWarehouseModal() {
+  openEntityModal(
+    t("addWarehouse"),
+    [
+      { name: "code", label: t("code"), required: true },
+      { name: "name", label: t("name"), required: true },
+      { name: "address", label: t("address") },
+    ],
+    async (v) => {
+      await apiFetch("/warehouses/", {
+        method: "POST",
+        body: JSON.stringify({ code: v.code.trim(), name: v.name.trim(), address: v.address.trim() }),
+      });
+      showToast(t("saved"));
+      await renderCurrentView();
+    },
+  );
+}
+
+function openSupplierModal() {
+  openEntityModal(
+    t("addSupplier"),
+    [
+      { name: "name", label: t("name"), required: true },
+      { name: "email", label: t("email"), type: "email" },
+      { name: "phone", label: t("phone") },
+    ],
+    async (v) => {
+      await apiFetch("/procurement/suppliers/", {
+        method: "POST",
+        body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() }),
+      });
+      showToast(t("saved"));
+      await renderCurrentView();
+    },
+  );
+}
+
+async function openOrderModal() {
+  const [sups, whs, prods] = await Promise.all([
+    apiFetch("/procurement/suppliers/"),
+    apiFetch("/warehouses/"),
+    apiFetch("/catalog/products/"),
+  ]);
+  openEntityModal(
+    t("addOrder"),
+    [
+      { name: "order_number", label: t("orderNumber"), required: true, value: `PO-${Date.now().toString().slice(-6)}` },
+      { name: "supplier", label: t("supplier"), type: "select", required: true, options: (sups.results || []).map((s) => ({ value: s.id, label: s.name })) },
+      { name: "warehouse", label: t("warehouse"), type: "select", required: true, options: (whs.results || []).map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) },
+      { name: "product", label: t("product"), type: "select", required: true, options: (prods.results || []).map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` })) },
+      { name: "quantity", label: t("quantity"), type: "number", step: "0.001", min: "0.001", required: true, value: "10" },
+      { name: "unit_cost", label: t("costPrice"), type: "number", step: "0.01", min: "0", required: true, value: "100.00" },
+    ],
+    async (v) => {
+      await apiFetch("/procurement/orders/", {
+        method: "POST",
+        body: JSON.stringify({
+          order_number: v.order_number.trim(),
+          supplier: v.supplier,
+          warehouse: v.warehouse,
+          items: [{ product: v.product, quantity: v.quantity, unit_cost: v.unit_cost }],
+        }),
+      });
+      showToast(t("saved"));
+      await renderCurrentView();
+    },
+  );
+}
+
+function openMemberModal() {
+  openEntityModal(
+    t("addMember"),
+    [
+      { name: "email", label: t("email"), type: "email", required: true },
+      {
+        name: "role",
+        label: t("role"),
+        type: "select",
+        options: [
+          { value: "MANAGER", label: "MANAGER" },
+          { value: "VIEWER", label: "VIEWER" },
+          { value: "OWNER", label: "OWNER" },
+        ],
+      },
+    ],
+    async (v) => {
+      await apiFetch("/organizations/members/", {
+        method: "POST",
+        body: JSON.stringify({ email: v.email.trim(), role: v.role }),
+      });
+      showToast(t("saved"));
+      await renderCurrentView();
+    },
+  );
+}
+
+els.closeEntityModal.addEventListener("click", () => els.entityModal.close());
+els.entityForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentEntitySubmit) return;
+  try {
+    await currentEntitySubmit();
+    els.entityModal.close();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+els.tabLogin.addEventListener("click", () => {
+  els.tabLogin.classList.add("auth-tabs__btn--active");
+  els.tabRegister.classList.remove("auth-tabs__btn--active");
+  els.loginForm.hidden = false;
+  els.registerForm.hidden = true;
+});
+
+els.tabRegister.addEventListener("click", () => {
+  els.tabRegister.classList.add("auth-tabs__btn--active");
+  els.tabLogin.classList.remove("auth-tabs__btn--active");
+  els.loginForm.hidden = true;
+  els.registerForm.hidden = false;
+});
+
+els.registerForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const full_name = document.getElementById("reg-name").value.trim();
+  const email = document.getElementById("reg-email").value.trim();
+  const password = document.getElementById("reg-password").value;
+  try {
+    await apiFetch("/auth/register/", {
+      method: "POST",
+      body: JSON.stringify({ full_name, email, password }),
+    });
+    showToast(t("registeredOk"));
+    const data = await apiFetch("/auth/token/", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    state.accessToken = data.access;
+    sessionStorage.setItem("sf_access", data.access);
+    await initSession();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
 
 // Event bindings
 const togglePasswordBtn = document.getElementById("toggle-password");

@@ -11,6 +11,10 @@
     <div class="auth-card">
       <h1 id="auth-heading" class="auth-card__brand">StockFlow</h1>
       <p class="auth-card__subtitle" data-i18n="authSubtitle">Zaloguj się do panelu magazynowego</p>
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tabs__btn auth-tabs__btn--active" type="button" role="tab" aria-selected="true" data-i18n="signIn">Zaloguj się</button>
+        <button id="tab-register" class="auth-tabs__btn" type="button" role="tab" aria-selected="false" data-i18n="registerTab">Utwórz konto</button>
+      </div>
       <form id="login-form" class="form">
         <div class="form__group">
           <label class="form__label" for="login-email" data-i18n="email">E-mail</label>
@@ -29,6 +33,21 @@
           </div>
         </div>
         <button class="btn btn--primary" type="submit" data-i18n="signIn">Zaloguj się</button>
+      </form>
+      <form id="register-form" class="form" hidden>
+        <div class="form__group">
+          <label class="form__label" for="reg-name" data-i18n="fullName">Imię i nazwisko</label>
+          <input id="reg-name" class="form__input" type="text" required autocomplete="name">
+        </div>
+        <div class="form__group">
+          <label class="form__label" for="reg-email" data-i18n="email">E-mail</label>
+          <input id="reg-email" class="form__input" type="email" required autocomplete="email">
+        </div>
+        <div class="form__group">
+          <label class="form__label" for="reg-password" data-i18n="password">Hasło</label>
+          <input id="reg-password" class="form__input" type="password" minlength="8" required autocomplete="new-password">
+        </div>
+        <button class="btn btn--primary" type="submit" data-i18n="registerBtn">Zarejestruj się</button>
       </form>
     </div>
   </section>
@@ -103,6 +122,17 @@
       </div>
       <div class="modal__actions">
         <button id="close-mv-modal" class="btn" type="button" data-i18n="cancel">Anuluj</button>
+        <button class="btn btn--primary" type="submit" data-i18n="save">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="entity-modal" class="modal" aria-labelledby="entity-modal-title">
+    <form id="entity-form" class="form">
+      <h2 id="entity-modal-title" class="panel__title"></h2>
+      <div id="entity-form-fields" class="form"></div>
+      <div class="modal__actions">
+        <button id="close-entity-modal" class="btn" type="button" data-i18n="cancel">Anuluj</button>
         <button class="btn btn--primary" type="submit" data-i18n="save">Zapisz</button>
       </div>
     </form>
