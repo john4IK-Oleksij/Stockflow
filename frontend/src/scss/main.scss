@@ -424,6 +424,14 @@
     background-color: var(--bg-surface-alt);
     color: var(--text-primary);
     font-size: 14px;
+
+    &:-webkit-autofill,
+    &:-webkit-autofill:hover,
+    &:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px var(--bg-surface-alt) inset;
+      -webkit-text-fill-color: var(--text-primary);
+      transition: background-color 5000s ease-in-out 0s;
+    }
   }
 }
 
@@ -453,8 +461,14 @@
     cursor: pointer;
 
     &:hover {
-      color: var(--text-primary);
+      color: var(--accent-primary);
     }
+  }
+
+  &__icon {
+    width: 18px;
+    height: 18px;
+    display: block;
   }
 }
 
