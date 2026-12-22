@@ -54,3 +54,25 @@ class TenantModel(BaseModel):
 
     class Meta:
         abstract = True
+
+
+class IdempotencyRecord(TenantModel):
+    """Stores Stripe-style Idempotency-Key responses scoped to (org, key, endpoint)."""
+
+    key = models.CharField(max_length=128)
+    endpoint = models.CharField(max_length=255)
+    request_hash = models.CharField(max_length=64)
+    response_status = models.PositiveSmallIntegerField()
+    response_body = models.JSONField()
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "key", "endpoint"],
+                name="uniq_idempotency_org_key_ep",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization_id}:{self.endpoint}:{self.key}"
