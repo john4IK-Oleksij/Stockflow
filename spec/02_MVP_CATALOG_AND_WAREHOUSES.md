@@ -81,8 +81,8 @@ Implement tenant-isolated Product Catalog (`Category`, `Product`) and Multi-Ware
 ---
 
 ## Acceptance Criteria
-- [ ] Two different organizations can create products with the same `sku` (`WINE-001`) without conflict.
-- [ ] The same organization cannot create duplicate `sku` (returns `400 Bad Request`).
-- [ ] Assigning a `category` belonging to Organization B while creating a `Product` in Organization A returns `400 Bad Request`.
-- [ ] `GET /api/v1/warehouses/balances/?low_stock=true` returns only items where `quantity <= product.min_stock_level`.
-- [ ] `GET /api/v1/catalog/products/` executes in <= 3 SQL queries regardless of item count.
+- [x] Two different organizations can create products with the same `sku` (`WINE-001`) without conflict.
+- [x] The same organization cannot create duplicate `sku` (returns `400 Bad Request`).
+- [x] Assigning a `category` belonging to Organization B while creating a `Product` in Organization A returns `400 Bad Request`.
+- [x] `GET /api/v1/warehouses/balances/?low_stock=true` returns only items where `quantity <= product.min_stock_level`.
+- [x] `GET /api/v1/catalog/products/` executes in <= 3 SQL queries regardless of item count.

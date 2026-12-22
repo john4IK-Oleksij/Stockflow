@@ -115,9 +115,9 @@ class TenantQuerySet(models.QuerySet["T"]):
 ---
 
 ## Acceptance Criteria
-- [ ] `POST /api/v1/auth/register/` and `/token/` work with `email` + `password`.
-- [ ] Creating an organization automatically creates an `OWNER` `Membership`.
-- [ ] Requests without `X-Organization-ID` to tenant-scoped routes return `400`.
-- [ ] Requests with another user's `X-Organization-ID` return `403`.
-- [ ] `GET /healthz/` returns `200 OK`.
-- [ ] `ruff check .` passes with 0 issues.
+- [x] `POST /api/v1/auth/register/` and `/token/` work with `email` + `password`.
+- [x] Creating an organization automatically creates an `OWNER` `Membership`.
+- [x] Requests without `X-Organization-ID` to tenant-scoped routes return `400`.
+- [x] Requests with another user's `X-Organization-ID` return `403`.
+- [x] `GET /healthz/` returns `200 OK`.
+- [x] `ruff check .` passes with 0 issues.
