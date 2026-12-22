@@ -96,3 +96,15 @@ class IsOrgOwnerOrReadOnly(HasOrganizationAccess):
             return True
         membership: Membership = request.membership  # type: ignore[attr-defined]
         return membership.role == Membership.Role.OWNER
+
+
+class IsOrgManagerOrReadOnly(HasOrganizationAccess):
+    """Allows any active member on safe methods, and OWNER/MANAGER on write methods."""
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        if not super().has_permission(request, view):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        membership: Membership = request.membership  # type: ignore[attr-defined]
+        return membership.role in (Membership.Role.OWNER, Membership.Role.MANAGER)
