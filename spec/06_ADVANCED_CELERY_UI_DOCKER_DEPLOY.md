@@ -55,8 +55,8 @@ Built strictly **after** the backend API is 100% tested:
 2. **Static Files**: WhiteNoise (`CompressedManifestStaticFilesStorage`).
 3. **Database Migrations**: Run `python manage.py migrate --noinput` as Railway release command.
 4. **Final Verification Checklist**:
-   - [ ] `pytest` passes 100% (including tenant isolation, FIFO, idempotency, N+1 tests).
-   - [ ] `ruff check .` passes with 0 errors.
+   - [x] `pytest` passes 100% (including tenant isolation, FIFO, idempotency, N+1 tests).
+   - [x] `ruff check .` passes with 0 errors.
    - [ ] `docker compose up --build` starts all 5 services cleanly.
    - [ ] `/healthz/` returns `{"status": "ok", "database": "ok", "redis": "ok"}`.
    - [ ] `/api/docs/` Swagger UI works on production URL.
