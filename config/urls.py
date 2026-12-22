@@ -5,10 +5,17 @@ from django.urls import include, path
 from django.views.generic import TemplateView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
+from apps.common import error_views
 from apps.common.views import HealthCheckView
+
+handler400 = "apps.common.error_views.error_400"
+handler403 = "apps.common.error_views.error_403"
+handler404 = "apps.common.error_views.error_404"
+handler500 = "apps.common.error_views.error_500"
 
 urlpatterns = [
     path("", TemplateView.as_view(template_name="index.html"), name="frontend-index"),
+    path("error/<int:code>/", error_views.error_preview, name="error-preview"),
     path("admin/", admin.site.urls),
     path("healthz/", HealthCheckView.as_view(), name="healthz"),
     # OpenAPI / Swagger
