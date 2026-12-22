@@ -676,7 +676,7 @@ function renderCreateOrgOnboarding() {
         method: "POST",
         body: JSON.stringify({
           name: nameInput.value.trim(),
-          slug: slugInput.value.trim().toLowerCase(),
+          slug: slugInput.value.trim().toLowerCase().replace(/\s+/g, "-"),
           currency: currInput.value.trim().toUpperCase(),
         }),
       });
@@ -768,7 +768,11 @@ els.langToggle.addEventListener("click", () => {
   localStorage.setItem("sf_lang", state.lang);
   applyTranslations();
   if (state.accessToken) {
-    renderCurrentView();
+    if (!state.orgId) {
+      renderCreateOrgOnboarding();
+    } else {
+      renderCurrentView();
+    }
   }
 });
 
