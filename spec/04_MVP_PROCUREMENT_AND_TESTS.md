@@ -96,6 +96,6 @@ Create structured tests in `tests/`:
 ---
 
 ## Acceptance Criteria
-- [ ] All MVP tests pass via `pytest` with 0 failures.
-- [ ] Swagger UI renders cleanly at `/api/docs/` with 0 `drf-spectacular` schema warnings.
-- [ ] `ruff check .` passes with 0 errors.
+- [x] All MVP tests pass via `pytest` with 0 failures.
+- [x] Swagger UI renders cleanly at `/api/docs/` with 0 `drf-spectacular` schema warnings.
+- [x] `ruff check .` passes with 0 errors.
