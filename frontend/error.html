@@ -8,6 +8,9 @@
 </head>
 <body class="app" data-error-code="{{ error_code|default:'404' }}">
   <main class="error-page">
+    <img class="error-page__bg" src="/static/image/destroyed_warehouse.jpg" alt="" aria-hidden="true">
+    <div class="error-page__overlay" aria-hidden="true"></div>
+
     <article class="error-card">
       <div class="error-card__top">
         <div class="error-card__brand">StockFlow</div>
@@ -32,17 +35,13 @@
         </div>
       </div>
 
-      <div class="error-card__media">
-        <img class="error-card__img" src="/static/image/destroyed_warehouse.jpg" alt="StockFlow warehouse illustration">
-      </div>
-
       <div class="error-card__body">
         <span id="error-code" class="badge badge--danger">{{ error_code|default:"404" }}</span>
         <h1 id="error-title" class="error-card__title">Nie znaleziono strony</h1>
         <p id="error-desc" class="error-card__desc"></p>
         <div class="error-card__actions">
-          <button id="error-back-btn" class="btn" type="button">Wstecz</button>
-          <a id="error-home-btn" class="btn btn--primary error-card__link" href="/">Na stronę główną</a>
+          <button id="error-back-btn" class="btn error-card__btn" type="button">Wstecz</button>
+          <a id="error-home-btn" class="btn btn--primary error-card__btn error-card__link" href="/">Na stronę główną</a>
         </div>
       </div>
     </article>

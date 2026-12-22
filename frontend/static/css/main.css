@@ -603,20 +603,51 @@
 }
 
 .error-page {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow: hidden;
+}
+
+.error-page__bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.error-page__overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.35);
+  z-index: 1;
+}
+
+[data-theme="dark"] .error-page__overlay {
+  background-color: rgba(9, 15, 28, 0.55);
 }
 
 .error-card {
-  width: min(640px, 100%);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  position: relative;
+  z-index: 2;
+  width: min(560px, 100%);
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+}
+
+[data-theme="dark"] .error-card {
+  background-color: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.25);
 }
 
 .error-card__top {
@@ -624,7 +655,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
 }
 
 .error-card__brand {
@@ -639,38 +670,25 @@
   gap: 8px;
 }
 
-.error-card__media {
-  width: 100%;
-  height: 260px;
-  overflow: hidden;
-  background-color: var(--bg-surface-alt);
-}
-
-.error-card__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .error-card__body {
-  padding: 28px 24px;
+  padding: 32px 28px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 14px;
 }
 
 .error-card__title {
   margin: 0;
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
 }
 
 .error-card__desc {
   margin: 0;
   font-size: 15px;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  opacity: 0.88;
 }
 
 .error-card__actions {
@@ -679,6 +697,11 @@
   gap: 12px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+
+.error-card__btn {
+  min-height: 40px;
+  padding: 8px 18px;
 }
 
 .error-card__link {
