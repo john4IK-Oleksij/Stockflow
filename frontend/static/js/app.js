@@ -57,6 +57,9 @@ const I18N = {
     exportReady: "Eksport CSV gotowy",
     orgSettingsTitle: "Ustawienia organizacji",
     orgName: "Nazwa firmy",
+    orgSlug: "Slug (np. moja-firma)",
+    createOrgTitle: "Utwórz pierwszą organizację",
+    createOrgBtn: "Utwórz firmę",
     currency: "Waluta (3 znaki)",
     saved: "Zapisano zmiany",
   },
@@ -114,6 +117,9 @@ const I18N = {
     exportReady: "Експорт CSV готовий",
     orgSettingsTitle: "Налаштування організації",
     orgName: "Назва компанії",
+    orgSlug: "Slug (напр. moja-firma)",
+    createOrgTitle: "Створіть першу організацію",
+    createOrgBtn: "Створити компанію",
     currency: "Валюта (3 літери)",
     saved: "Зміни збережено",
   },
@@ -637,6 +643,56 @@ async function renderCurrentView() {
   }
 }
 
+function renderCreateOrgOnboarding() {
+  els.viewTitle.textContent = t("createOrgTitle");
+  const panel = el("section", "panel");
+  panel.appendChild(el("h2", "panel__title", t("createOrgTitle")));
+
+  const form = el("form", "form");
+  const nameInput = el("input", "form__input");
+  nameInput.required = true;
+  const slugInput = el("input", "form__input");
+  slugInput.required = true;
+  const currInput = el("input", "form__input");
+  currInput.value = "PLN";
+  currInput.maxLength = 3;
+  currInput.required = true;
+
+  const g1 = el("div", "form__group");
+  g1.append(el("label", "form__label", t("orgName")), nameInput);
+  const g2 = el("div", "form__group");
+  g2.append(el("label", "form__label", t("orgSlug")), slugInput);
+  const g3 = el("div", "form__group");
+  g3.append(el("label", "form__label", t("currency")), currInput);
+
+  const btn = el("button", "btn btn--primary", t("createOrgBtn"));
+  btn.type = "submit";
+  form.append(g1, g2, g3, btn);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const org = await apiFetch("/organizations/", {
+        method: "POST",
+        body: JSON.stringify({
+          name: nameInput.value.trim(),
+          slug: slugInput.value.trim().toLowerCase(),
+          currency: currInput.value.trim().toUpperCase(),
+        }),
+      });
+      state.orgId = org.id;
+      sessionStorage.setItem("sf_org_id", org.id);
+      showToast(t("saved"));
+      await initSession();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  panel.appendChild(form);
+  els.viewContainer.replaceChildren(panel);
+}
+
 async function initSession() {
   const me = await apiFetch("/auth/me/");
   els.userLabel.textContent = me.email;
@@ -646,17 +702,35 @@ async function initSession() {
     opt.value = m.organization_id;
     els.orgSelect.appendChild(opt);
   }
-  if (!state.orgId && me.memberships.length > 0) {
+  els.authScreen.hidden = true;
+  els.appShell.hidden = false;
+
+  if (!me.memberships || me.memberships.length === 0) {
+    state.orgId = "";
+    sessionStorage.removeItem("sf_org_id");
+    renderCreateOrgOnboarding();
+    return;
+  }
+
+  if (!state.orgId || !me.memberships.some((m) => m.organization_id === state.orgId)) {
     state.orgId = me.memberships[0].organization_id;
     sessionStorage.setItem("sf_org_id", state.orgId);
   }
   els.orgSelect.value = state.orgId;
-  els.authScreen.hidden = true;
-  els.appShell.hidden = false;
   await renderCurrentView();
 }
 
 // Event bindings
+const togglePasswordBtn = document.getElementById("toggle-password");
+const loginPasswordInput = document.getElementById("login-password");
+if (togglePasswordBtn && loginPasswordInput) {
+  togglePasswordBtn.addEventListener("click", () => {
+    const isHidden = loginPasswordInput.type === "password";
+    loginPasswordInput.type = isHidden ? "text" : "password";
+    togglePasswordBtn.setAttribute("aria-pressed", String(isHidden));
+  });
+}
+
 els.loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
