@@ -8,6 +8,8 @@ from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, generics, viewsets
 
+from apps.accounts.models import CustomUser
+from apps.audit.services import AuditService
 from apps.common.pagination import StandardResultsSetPagination
 from apps.organizations.permissions import IsOrgManagerOrReadOnly, IsOrgViewer
 from apps.warehouses.filters import StockBalanceFilter
@@ -33,6 +35,21 @@ class WarehouseViewSet(viewsets.ModelViewSet[Warehouse]):
 
     def perform_create(self, serializer: Any) -> None:
         serializer.save(organization=self.request.organization)  # type: ignore[attr-defined]
+
+    def perform_update(self, serializer: Any) -> None:
+        instance = serializer.instance
+        before = {"code": instance.code, "name": instance.name, "address": instance.address}
+        updated = serializer.save()
+        actor: CustomUser = self.request.user  # type: ignore[assignment]
+        AuditService.log_event(
+            organization=self.request.organization,  # type: ignore[attr-defined]
+            actor=actor,
+            action="WAREHOUSE_UPDATED",
+            entity_type="Warehouse",
+            entity_id=updated.id,
+            before_state=before,
+            after_state={"code": updated.code, "name": updated.name, "address": updated.address},
+        )
 
 
 class StockBalanceListView(generics.ListAPIView[StockBalance]):

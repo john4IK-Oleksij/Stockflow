@@ -18,6 +18,7 @@ const I18N = {
     addSupplier: "Dodaj dostawcę",
     addOrder: "Nowe zamówienie zakupu",
     addMember: "Dodaj członka zespołu",
+    editItem: "Edytuj",
     address: "Adres",
     phone: "Telefon",
     costPrice: "Cena zakupu",
@@ -94,6 +95,7 @@ const I18N = {
     addSupplier: "Додати постачальника",
     addOrder: "Нове замовлення постачальнику",
     addMember: "Додати учасника команди",
+    editItem: "Редагувати",
     address: "Адреса",
     phone: "Телефон",
     costPrice: "Ціна закупівлі",
@@ -455,34 +457,70 @@ async function renderDashboard() {
   els.viewContainer.replaceChildren(toolbar, kpis, grid, poPanel);
 }
 
+function createEditButton(onClick) {
+  const btn = el("button", "btn btn--sm btn--icon");
+  btn.type = "button";
+  btn.setAttribute("aria-label", t("editItem"));
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const p1 = document.createElementNS(svgNS, "path");
+  p1.setAttribute("d", "M12 20h9");
+  const p2 = document.createElementNS(svgNS, "path");
+  p2.setAttribute("d", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z");
+  svg.append(p1, p2);
+  btn.appendChild(svg);
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function canEdit() {
+  return state.currentRole === "OWNER" || state.currentRole === "MANAGER";
+}
+
 async function renderProducts() {
   const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
   const data = await apiFetch(`/catalog/products/${q}`);
-  const toolbar = el("div", "toolbar");
-  const grp = el("div", "toolbar__group");
-  const addProdBtn = el("button", "btn btn--primary", `+ ${t("addProduct")}`);
-  addProdBtn.type = "button";
-  addProdBtn.addEventListener("click", () => openProductModal().catch((e) => showToast(e.message)));
-  const addCatBtn = el("button", "btn", `+ ${t("addCategory")}`);
-  addCatBtn.type = "button";
-  addCatBtn.addEventListener("click", () => openCategoryModal());
-  grp.append(addProdBtn, addCatBtn);
-  toolbar.appendChild(grp);
+  const nodes = [];
+  if (canEdit()) {
+    const toolbar = el("div", "toolbar");
+    const grp = el("div", "toolbar__group");
+    const addProdBtn = el("button", "btn btn--primary", `+ ${t("addProduct")}`);
+    addProdBtn.type = "button";
+    addProdBtn.addEventListener("click", () => openProductModal().catch((e) => showToast(e.message)));
+    const addCatBtn = el("button", "btn", `+ ${t("addCategory")}`);
+    addCatBtn.type = "button";
+    addCatBtn.addEventListener("click", () => openCategoryModal());
+    grp.append(addProdBtn, addCatBtn);
+    toolbar.appendChild(grp);
+    nodes.push(toolbar);
+  }
 
   const panel = el("section", "panel");
+  const headers = canEdit()
+    ? [t("sku"), t("name"), t("unit"), t("stock"), t("minLevel"), t("action")]
+    : [t("sku"), t("name"), t("unit"), t("stock"), t("minLevel")];
   panel.appendChild(
     buildTable(
-      [t("sku"), t("name"), t("unit"), t("stock"), t("minLevel")],
-      (data.results || []).map((p) => [
-        p.sku,
-        p.name,
-        p.unit,
-        p.total_stock,
-        p.min_stock_level,
-      ]),
+      headers,
+      (data.results || []).map((p) => {
+        const row = [p.sku, p.name, p.unit, p.total_stock, p.min_stock_level];
+        if (canEdit()) {
+          row.push(createEditButton(() => openProductModal(p).catch((e) => showToast(e.message))));
+        }
+        return row;
+      }),
     ),
   );
-  els.viewContainer.replaceChildren(toolbar, panel);
+  nodes.push(panel);
+  els.viewContainer.replaceChildren(...nodes);
 }
 
 async function renderWarehouses() {
@@ -490,17 +528,28 @@ async function renderWarehouses() {
     apiFetch("/warehouses/"),
     apiFetch("/warehouses/balances/"),
   ]);
-  const toolbar = el("div", "toolbar");
-  const addWhBtn = el("button", "btn btn--primary", `+ ${t("addWarehouse")}`);
-  addWhBtn.type = "button";
-  addWhBtn.addEventListener("click", () => openWarehouseModal());
-  toolbar.appendChild(addWhBtn);
+  const nodes = [];
+  if (canEdit()) {
+    const toolbar = el("div", "toolbar");
+    const addWhBtn = el("button", "btn btn--primary", `+ ${t("addWarehouse")}`);
+    addWhBtn.type = "button";
+    addWhBtn.addEventListener("click", () => openWarehouseModal());
+    toolbar.appendChild(addWhBtn);
+    nodes.push(toolbar);
+  }
 
   const p1 = el("section", "panel");
+  const whHeaders = canEdit() ? [t("code"), t("name"), t("status"), t("action")] : [t("code"), t("name"), t("status")];
   p1.appendChild(
     buildTable(
-      [t("code"), t("name"), t("status")],
-      (whs.results || []).map((w) => [w.code, w.name, w.is_active ? "ACTIVE" : "INACTIVE"]),
+      whHeaders,
+      (whs.results || []).map((w) => {
+        const row = [w.code, w.name, w.is_active ? "ACTIVE" : "INACTIVE"];
+        if (canEdit()) {
+          row.push(createEditButton(() => openWarehouseModal(w)));
+        }
+        return row;
+      }),
     ),
   );
   const p2 = el("section", "panel");
@@ -516,7 +565,8 @@ async function renderWarehouses() {
       ]),
     ),
   );
-  els.viewContainer.replaceChildren(toolbar, p1, p2);
+  nodes.push(p1, p2);
+  els.viewContainer.replaceChildren(...nodes);
 }
 
 async function renderOrders() {
@@ -564,20 +614,32 @@ async function renderOrders() {
 
 async function renderSuppliers() {
   const data = await apiFetch("/procurement/suppliers/");
-  const toolbar = el("div", "toolbar");
-  const addSupBtn = el("button", "btn btn--primary", `+ ${t("addSupplier")}`);
-  addSupBtn.type = "button";
-  addSupBtn.addEventListener("click", () => openSupplierModal());
-  toolbar.appendChild(addSupBtn);
+  const nodes = [];
+  if (canEdit()) {
+    const toolbar = el("div", "toolbar");
+    const addSupBtn = el("button", "btn btn--primary", `+ ${t("addSupplier")}`);
+    addSupBtn.type = "button";
+    addSupBtn.addEventListener("click", () => openSupplierModal());
+    toolbar.appendChild(addSupBtn);
+    nodes.push(toolbar);
+  }
 
   const panel = el("section", "panel");
+  const supHeaders = canEdit() ? [t("name"), t("email"), t("status"), t("action")] : [t("name"), t("email"), t("status")];
   panel.appendChild(
     buildTable(
-      [t("name"), t("email"), t("status")],
-      (data.results || []).map((s) => [s.name, s.email || "—", s.is_active ? "ACTIVE" : "INACTIVE"]),
+      supHeaders,
+      (data.results || []).map((s) => {
+        const row = [s.name, s.email || "—", s.is_active ? "ACTIVE" : "INACTIVE"];
+        if (canEdit()) {
+          row.push(createEditButton(() => openSupplierModal(s)));
+        }
+        return row;
+      }),
     ),
   );
-  els.viewContainer.replaceChildren(toolbar, panel);
+  nodes.push(panel);
+  els.viewContainer.replaceChildren(...nodes);
 }
 
 async function renderMovements() {
@@ -839,6 +901,7 @@ function openEntityModal(title, fieldDefs, onSubmit) {
         o.value = opt.value;
         field.appendChild(o);
       }
+      if (def.value !== undefined) field.value = def.value;
     } else {
       field = el("input", "form__input");
       field.type = def.type || "text";
@@ -869,19 +932,20 @@ function openCategoryModal() {
   });
 }
 
-async function openProductModal() {
+async function openProductModal(existing = null) {
   const cats = await apiFetch("/catalog/categories/");
   const catOpts = [{ value: "", label: "—" }, ...(cats.results || []).map((c) => ({ value: c.id, label: c.name }))];
   openEntityModal(
-    t("addProduct"),
+    existing ? t("editItem") : t("addProduct"),
     [
-      { name: "sku", label: t("sku"), required: true },
-      { name: "name", label: t("name"), required: true },
-      { name: "category", label: t("category"), type: "select", options: catOpts },
+      { name: "sku", label: t("sku"), required: true, value: existing ? existing.sku : "" },
+      { name: "name", label: t("name"), required: true, value: existing ? existing.name : "" },
+      { name: "category", label: t("category"), type: "select", options: catOpts, value: existing && existing.category ? existing.category : "" },
       {
         name: "unit",
         label: t("unit"),
         type: "select",
+        value: existing ? existing.unit : "pcs",
         options: [
           { value: "pcs", label: "pcs" },
           { value: "kg", label: "kg" },
@@ -889,8 +953,8 @@ async function openProductModal() {
           { value: "box", label: "box" },
         ],
       },
-      { name: "min_stock_level", label: t("minLevel"), type: "number", step: "0.001", min: "0", value: "0" },
-      { name: "default_cost_price", label: t("costPrice"), type: "number", step: "0.01", min: "0", value: "0.00" },
+      { name: "min_stock_level", label: t("minLevel"), type: "number", step: "0.001", min: "0", value: existing ? existing.min_stock_level : "0" },
+      { name: "default_cost_price", label: t("costPrice"), type: "number", step: "0.01", min: "0", value: existing ? existing.default_cost_price : "0.00" },
     ],
     async (v) => {
       const body = {
@@ -899,26 +963,28 @@ async function openProductModal() {
         unit: v.unit,
         min_stock_level: v.min_stock_level || "0",
         default_cost_price: v.default_cost_price || "0.00",
+        category: v.category || null,
       };
-      if (v.category) body.category = v.category;
-      await apiFetch("/catalog/products/", { method: "POST", body: JSON.stringify(body) });
+      const url = existing ? `/catalog/products/${existing.id}/` : "/catalog/products/";
+      await apiFetch(url, { method: existing ? "PATCH" : "POST", body: JSON.stringify(body) });
       showToast(t("saved"));
       await renderCurrentView();
     },
   );
 }
 
-function openWarehouseModal() {
+function openWarehouseModal(existing = null) {
   openEntityModal(
-    t("addWarehouse"),
+    existing ? t("editItem") : t("addWarehouse"),
     [
-      { name: "code", label: t("code"), required: true },
-      { name: "name", label: t("name"), required: true },
-      { name: "address", label: t("address") },
+      { name: "code", label: t("code"), required: true, value: existing ? existing.code : "" },
+      { name: "name", label: t("name"), required: true, value: existing ? existing.name : "" },
+      { name: "address", label: t("address"), value: existing ? existing.address : "" },
     ],
     async (v) => {
-      await apiFetch("/warehouses/", {
-        method: "POST",
+      const url = existing ? `/warehouses/${existing.id}/` : "/warehouses/";
+      await apiFetch(url, {
+        method: existing ? "PATCH" : "POST",
         body: JSON.stringify({ code: v.code.trim(), name: v.name.trim(), address: v.address.trim() }),
       });
       showToast(t("saved"));
@@ -927,17 +993,18 @@ function openWarehouseModal() {
   );
 }
 
-function openSupplierModal() {
+function openSupplierModal(existing = null) {
   openEntityModal(
-    t("addSupplier"),
+    existing ? t("editItem") : t("addSupplier"),
     [
-      { name: "name", label: t("name"), required: true },
-      { name: "email", label: t("email"), type: "email" },
-      { name: "phone", label: t("phone") },
+      { name: "name", label: t("name"), required: true, value: existing ? existing.name : "" },
+      { name: "email", label: t("email"), type: "email", value: existing ? existing.email : "" },
+      { name: "phone", label: t("phone"), value: existing ? existing.phone : "" },
     ],
     async (v) => {
-      await apiFetch("/procurement/suppliers/", {
-        method: "POST",
+      const url = existing ? `/procurement/suppliers/${existing.id}/` : "/procurement/suppliers/";
+      await apiFetch(url, {
+        method: existing ? "PATCH" : "POST",
         body: JSON.stringify({ name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() }),
       });
       showToast(t("saved"));

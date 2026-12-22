@@ -13,6 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.models import CustomUser
+from apps.audit.services import AuditService
 from apps.common.pagination import StandardResultsSetPagination
 from apps.organizations.permissions import IsOrgManager, IsOrgManagerOrReadOnly
 from apps.procurement.models import PurchaseOrder, PurchaseOrderItem, Supplier
@@ -38,6 +39,21 @@ class SupplierViewSet(viewsets.ModelViewSet[Supplier]):
 
     def perform_create(self, serializer: Any) -> None:
         serializer.save(organization=self.request.organization)  # type: ignore[attr-defined]
+
+    def perform_update(self, serializer: Any) -> None:
+        instance = serializer.instance
+        before = {"name": instance.name, "email": instance.email, "phone": instance.phone}
+        updated = serializer.save()
+        actor: CustomUser = self.request.user  # type: ignore[assignment]
+        AuditService.log_event(
+            organization=self.request.organization,  # type: ignore[attr-defined]
+            actor=actor,
+            action="SUPPLIER_UPDATED",
+            entity_type="Supplier",
+            entity_id=updated.id,
+            before_state=before,
+            after_state={"name": updated.name, "email": updated.email, "phone": updated.phone},
+        )
 
 
 class PurchaseOrderViewSet(
