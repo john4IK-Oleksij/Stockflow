@@ -115,16 +115,22 @@ def test_viewer_read_only_and_manager_can_write(
     )
 
     # Manager CAN create category & warehouse
-    assert (
-        mgr_client.post("/api/v1/catalog/categories/", {"name": "Wine"}, format="json").status_code
-        == 201
-    )
+    cat_resp = mgr_client.post("/api/v1/catalog/categories/", {"name": "Wine"}, format="json")
+    assert cat_resp.status_code == 201
     assert (
         mgr_client.post(
             "/api/v1/warehouses/", {"name": "Main", "code": "MAIN"}, format="json"
         ).status_code
         == 201
     )
+
+    # Manager CANNOT delete category (OWNER only) -> 403
+    cat_id = cat_resp.data["id"]
+    assert mgr_client.delete(f"/api/v1/catalog/categories/{cat_id}/").status_code == 403
+
+    # Owner CAN delete category -> 204
+    owner_client = auth_client(owner, org=org)
+    assert owner_client.delete(f"/api/v1/catalog/categories/{cat_id}/").status_code == 204
 
     # Viewer CAN read them
     assert viewer_client.get("/api/v1/catalog/categories/").status_code == 200
