@@ -2,11 +2,13 @@
 
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import TemplateView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 from apps.common.views import HealthCheckView
 
 urlpatterns = [
+    path("", TemplateView.as_view(template_name="index.html"), name="frontend-index"),
     path("admin/", admin.site.urls),
     path("healthz/", HealthCheckView.as_view(), name="healthz"),
     # OpenAPI / Swagger
