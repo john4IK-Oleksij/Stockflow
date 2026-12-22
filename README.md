@@ -65,3 +65,29 @@ To demonstrate universal multi-tenancy and unit flexibility without domain bloat
 | 04 | [04_MVP_PROCUREMENT_AND_TESTS.md](spec/04_MVP_PROCUREMENT_AND_TESTS.md) | `Supplier`, `PurchaseOrder` state machine, Swagger/OpenAPI, `pytest-django` suite | MVP (Phases 6–7) |
 | 05 | [05_ADVANCED_FIFO_AUDIT_AND_ANALYTICS.md](spec/05_ADVANCED_FIFO_AUDIT_AND_ANALYTICS.md) | `StockBatch` (FIFO), `AuditLog`, Analytics & KPI PostgreSQL queries | Advanced (Phases 8–10) |
 | 06 | [06_ADVANCED_CELERY_UI_DOCKER_DEPLOY.md](spec/06_ADVANCED_CELERY_UI_DOCKER_DEPLOY.md) | Celery + Redis exports/alerts, Lightweight UI, Docker & Railway deployment | Advanced (Phases 11–14) |
+
+---
+
+## Quick Start & Usage Guide
+
+### Recommended Onboarding Flow (Web Dashboard `/`)
+1. **Register or Sign In** (Polish by default, switchable `PL ↔ UK`; Light/Dark theme switcher).
+2. **Create your first Organization** (name, slug, currency — e.g., `PLN`, `UAH`, `EUR`). You become `OWNER`.
+3. **Magazyny / Warehouses** -> `+ Add Warehouse` (e.g., `MAIN`).
+4. **Produkty / Products** -> `+ Add Category` (optional) and `+ Add Product` (SKU, unit, min stock level, cost price).
+5. **Dostawcy / Suppliers** -> `+ Add Supplier`.
+6. **Zakupy / Purchase Orders** -> `+ New Purchase Order` -> click `Approve` -> `Order` -> `Receive` (automatically creates an `IN` stock movement and FIFO batch).
+7. **Ruch towarów / Stock Movements** -> `+ Stock Operation` for manual `IN`, `OUT` (sale/write-off with automatic FIFO COGS), or `TRANSFER` between warehouses.
+
+### Roles & Permissions
+- **`OWNER`**: Full access — organization settings, team management, and the only role allowed to delete catalog/warehouse/supplier records.
+- **`MANAGER`**: Daily operations — create/edit products, warehouses, suppliers, run stock movements, manage purchase orders, and view `AuditLog`. Cannot manage team or delete records (`403`).
+- **`VIEWER`**: Read-only analyst/auditor — view dashboard, balances, movements, analytics, and export CSV. Cannot modify data or view `AuditLog` (`403`).
+- **Ledger Immutability**: No role (not even `OWNER`) can edit or delete `StockMovement` or `AuditLog` history (`405`).
+
+### Key URLs
+- `/` — Bilingual SaaS Dashboard (PL/UK, Light/Dark)
+- `/api/docs/` — Interactive Swagger UI (OpenAPI 3.0)
+- `/healthz/` — PostgreSQL + Redis readiness probe
+- `/admin/` — Platform tech-admin panel
+- `/error/<code>/` — Bilingual error page preview (`400`–`503`)
