@@ -1024,13 +1024,13 @@ els.registerForm.addEventListener("submit", async (e) => {
 });
 
 // Event bindings
-const togglePasswordBtn = document.getElementById("toggle-password");
-const loginPasswordInput = document.getElementById("login-password");
-if (togglePasswordBtn && loginPasswordInput) {
-  togglePasswordBtn.addEventListener("click", () => {
-    const isHidden = loginPasswordInput.type === "password";
-    loginPasswordInput.type = isHidden ? "text" : "password";
-    togglePasswordBtn.setAttribute("aria-pressed", String(isHidden));
+for (const btn of document.querySelectorAll(".js-password-toggle")) {
+  btn.addEventListener("click", () => {
+    const input = document.getElementById(btn.dataset.target);
+    if (!input) return;
+    const isHidden = input.type === "password";
+    input.type = isHidden ? "text" : "password";
+    btn.setAttribute("aria-pressed", String(isHidden));
   });
 }
 
@@ -1079,11 +1079,13 @@ els.langToggle.addEventListener("click", () => {
   }
 });
 
-els.themeToggle.addEventListener("click", () => {
-  state.theme = state.theme === "light" ? "dark" : "light";
-  localStorage.setItem("sf_theme", state.theme);
-  applyTheme();
-});
+for (const btn of document.querySelectorAll(".js-theme-toggle")) {
+  btn.addEventListener("click", () => {
+    state.theme = state.theme === "light" ? "dark" : "light";
+    localStorage.setItem("sf_theme", state.theme);
+    applyTheme();
+  });
+}
 
 els.globalSearch.addEventListener("input", () => {
   state.search = els.globalSearch.value.trim();
