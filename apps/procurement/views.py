@@ -84,8 +84,9 @@ class PurchaseOrderViewSet(
     @action(detail=True, methods=["post"], permission_classes=(IsOrgManager,))
     def approve(self, request: Request, pk: str | None = None) -> Response:
         po = self.get_object()
+        actor: CustomUser = request.user  # type: ignore[assignment]
         try:
-            updated = ProcurementService.approve_order(po=po)
+            updated = ProcurementService.approve_order(po=po, actor=actor)
         except InvalidStateTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(PurchaseOrderSerializer(updated).data, status=status.HTTP_200_OK)
@@ -94,8 +95,9 @@ class PurchaseOrderViewSet(
     @action(detail=True, methods=["post"], permission_classes=(IsOrgManager,))
     def order(self, request: Request, pk: str | None = None) -> Response:
         po = self.get_object()
+        actor: CustomUser = request.user  # type: ignore[assignment]
         try:
-            updated = ProcurementService.mark_ordered(po=po)
+            updated = ProcurementService.mark_ordered(po=po, actor=actor)
         except InvalidStateTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(PurchaseOrderSerializer(updated).data, status=status.HTTP_200_OK)
@@ -115,8 +117,9 @@ class PurchaseOrderViewSet(
     @action(detail=True, methods=["post"], permission_classes=(IsOrgManager,))
     def cancel(self, request: Request, pk: str | None = None) -> Response:
         po = self.get_object()
+        actor: CustomUser = request.user  # type: ignore[assignment]
         try:
-            updated = ProcurementService.cancel_order(po=po)
+            updated = ProcurementService.cancel_order(po=po, actor=actor)
         except InvalidStateTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(PurchaseOrderSerializer(updated).data, status=status.HTTP_200_OK)

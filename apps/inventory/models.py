@@ -104,3 +104,46 @@ class StockMovement(TenantModel):
 
     def __str__(self) -> str:
         return f"{self.movement_type} {self.product.sku} x{self.quantity}"
+
+
+class StockBatch(TenantModel):
+    """FIFO cost-accounting batch created on stock receipt or transfer."""
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="batches",
+    )
+    warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.PROTECT,
+        related_name="batches",
+    )
+    source_movement = models.ForeignKey(
+        StockMovement,
+        on_delete=models.PROTECT,
+        related_name="created_batches",
+    )
+    initial_quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    remaining_quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    received_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["received_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(remaining_quantity__gte=0),
+                name="chk_batch_rem_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(remaining_quantity__lte=F("initial_quantity")),
+                name="chk_batch_rem_lte_init",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "warehouse", "product", "received_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"Batch {self.product.sku}@{self.warehouse.code} rem={self.remaining_quantity}"

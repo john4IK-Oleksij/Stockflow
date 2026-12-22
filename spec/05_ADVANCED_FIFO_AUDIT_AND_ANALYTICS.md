@@ -63,6 +63,6 @@ All endpoints use PostgreSQL-level aggregations (`Sum`, `F`, `Coalesce`, `Subque
 ---
 
 ## Acceptance Criteria
-- [ ] FIFO test: Receive 10 units @ 100 UAH, then 10 units @ 150 UAH; write off 12 units -> COGS = `10*100 + 2*150 = 1300 UAH`, remaining batch has 8 units @ 150 UAH.
-- [ ] `AuditLog` records every PO state transition and manual stock adjustment.
-- [ ] Analytics endpoints execute in <= 3 SQL queries each and respect tenant isolation.
+- [x] FIFO test: Receive 10 units @ 100 UAH, then 10 units @ 150 UAH; write off 12 units -> COGS = `10*100 + 2*150 = 1300 UAH`, remaining batch has 8 units @ 150 UAH.
+- [x] `AuditLog` records every PO state transition and manual stock adjustment.
+- [x] Analytics endpoints execute in <= 3 SQL queries each and respect tenant isolation.

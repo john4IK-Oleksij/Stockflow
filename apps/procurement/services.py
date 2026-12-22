@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import CustomUser
+from apps.audit.services import AuditService
 from apps.inventory.services import InventoryService
 from apps.procurement.models import PurchaseOrder
 
@@ -23,8 +24,10 @@ class ProcurementService:
 
     @staticmethod
     @transaction.atomic
-    def approve_order(*, po: PurchaseOrder) -> PurchaseOrder:
-        locked_po = PurchaseOrder.objects.select_for_update().get(pk=po.pk)
+    def approve_order(*, po: PurchaseOrder, actor: CustomUser | None = None) -> PurchaseOrder:
+        locked_po = (
+            PurchaseOrder.objects.select_for_update().select_related("organization").get(pk=po.pk)
+        )
         if locked_po.status != PurchaseOrder.Status.DRAFT:
             raise InvalidStateTransitionError(
                 f"Cannot approve order in status '{locked_po.status}'. Must be DRAFT."
@@ -33,20 +36,42 @@ class ProcurementService:
             raise InvalidStateTransitionError(
                 "Cannot approve a PurchaseOrder without at least one line item."
             )
+        before_status = locked_po.status
         locked_po.status = PurchaseOrder.Status.APPROVED
         locked_po.save(update_fields=["status", "updated_at"])
+        AuditService.log_event(
+            organization=locked_po.organization,
+            actor=actor,
+            action="PO_APPROVED",
+            entity_type="PurchaseOrder",
+            entity_id=locked_po.id,
+            before_state={"status": before_status},
+            after_state={"status": locked_po.status},
+        )
         return locked_po
 
     @staticmethod
     @transaction.atomic
-    def mark_ordered(*, po: PurchaseOrder) -> PurchaseOrder:
-        locked_po = PurchaseOrder.objects.select_for_update().get(pk=po.pk)
+    def mark_ordered(*, po: PurchaseOrder, actor: CustomUser | None = None) -> PurchaseOrder:
+        locked_po = (
+            PurchaseOrder.objects.select_for_update().select_related("organization").get(pk=po.pk)
+        )
         if locked_po.status != PurchaseOrder.Status.APPROVED:
             raise InvalidStateTransitionError(
                 f"Cannot mark order as ORDERED from status '{locked_po.status}'. Must be APPROVED."
             )
+        before_status = locked_po.status
         locked_po.status = PurchaseOrder.Status.ORDERED
         locked_po.save(update_fields=["status", "updated_at"])
+        AuditService.log_event(
+            organization=locked_po.organization,
+            actor=actor,
+            action="PO_ORDERED",
+            entity_type="PurchaseOrder",
+            entity_id=locked_po.id,
+            before_state={"status": before_status},
+            after_state={"status": locked_po.status},
+        )
         return locked_po
 
     @staticmethod
@@ -66,6 +91,7 @@ class ProcurementService:
         if not items:
             raise InvalidStateTransitionError("Cannot receive an empty PurchaseOrder.")
 
+        before_status = locked_po.status
         for item in items:
             InventoryService.receive_stock(
                 org=locked_po.organization,
@@ -82,12 +108,23 @@ class ProcurementService:
         locked_po.status = PurchaseOrder.Status.RECEIVED
         locked_po.received_at = timezone.now()
         locked_po.save(update_fields=["status", "received_at", "updated_at"])
+        AuditService.log_event(
+            organization=locked_po.organization,
+            actor=user,
+            action="PO_RECEIVED",
+            entity_type="PurchaseOrder",
+            entity_id=locked_po.id,
+            before_state={"status": before_status},
+            after_state={"status": locked_po.status, "received_at": str(locked_po.received_at)},
+        )
         return locked_po
 
     @staticmethod
     @transaction.atomic
-    def cancel_order(*, po: PurchaseOrder) -> PurchaseOrder:
-        locked_po = PurchaseOrder.objects.select_for_update().get(pk=po.pk)
+    def cancel_order(*, po: PurchaseOrder, actor: CustomUser | None = None) -> PurchaseOrder:
+        locked_po = (
+            PurchaseOrder.objects.select_for_update().select_related("organization").get(pk=po.pk)
+        )
         if locked_po.status not in (
             PurchaseOrder.Status.DRAFT,
             PurchaseOrder.Status.APPROVED,
@@ -96,6 +133,16 @@ class ProcurementService:
             raise InvalidStateTransitionError(
                 f"Cannot cancel order in terminal status '{locked_po.status}'."
             )
+        before_status = locked_po.status
         locked_po.status = PurchaseOrder.Status.CANCELLED
         locked_po.save(update_fields=["status", "updated_at"])
+        AuditService.log_event(
+            organization=locked_po.organization,
+            actor=actor,
+            action="PO_CANCELLED",
+            entity_type="PurchaseOrder",
+            entity_id=locked_po.id,
+            before_state={"status": before_status},
+            after_state={"status": locked_po.status},
+        )
         return locked_po
