@@ -158,6 +158,8 @@ const state = {
   theme: localStorage.getItem("sf_theme") || "light",
   accessToken: sessionStorage.getItem("sf_access") || "",
   orgId: sessionStorage.getItem("sf_org_id") || "",
+  currentRole: "",
+  memberships: [],
   currentView: "dashboard",
   search: "",
   products: [],
@@ -618,11 +620,15 @@ async function renderAnalytics() {
 
 async function renderTeam() {
   const members = await apiFetch("/organizations/members/");
-  const toolbar = el("div", "toolbar");
-  const addMemBtn = el("button", "btn btn--primary", `+ ${t("addMember")}`);
-  addMemBtn.type = "button";
-  addMemBtn.addEventListener("click", () => openMemberModal());
-  toolbar.appendChild(addMemBtn);
+  const nodes = [];
+  if (state.currentRole === "OWNER") {
+    const toolbar = el("div", "toolbar");
+    const addMemBtn = el("button", "btn btn--primary", `+ ${t("addMember")}`);
+    addMemBtn.type = "button";
+    addMemBtn.addEventListener("click", () => openMemberModal());
+    toolbar.appendChild(addMemBtn);
+    nodes.push(toolbar);
+  }
 
   const panel = el("section", "panel");
   panel.appendChild(
@@ -636,7 +642,8 @@ async function renderTeam() {
       ]),
     ),
   );
-  els.viewContainer.replaceChildren(toolbar, panel);
+  nodes.push(panel);
+  els.viewContainer.replaceChildren(...nodes);
 }
 
 async function renderAudit() {
@@ -705,6 +712,10 @@ const VIEW_RENDERERS = {
 };
 
 async function renderCurrentView() {
+  if (!state.orgId) {
+    renderCreateOrgOnboarding();
+    return;
+  }
   const [titleKey, fn] = VIEW_RENDERERS[state.currentView] || VIEW_RENDERERS.dashboard;
   els.viewTitle.textContent = t(titleKey);
   try {
@@ -764,11 +775,21 @@ function renderCreateOrgOnboarding() {
   els.viewContainer.replaceChildren(panel);
 }
 
+function syncCurrentRole() {
+  const active = state.memberships.find((m) => m.organization_id === state.orgId);
+  state.currentRole = active ? active.role : "";
+  const auditBtn = document.querySelector('.sidebar__link[data-view="audit"]');
+  if (auditBtn) {
+    auditBtn.hidden = state.currentRole === "VIEWER";
+  }
+}
+
 async function initSession() {
   const me = await apiFetch("/auth/me/");
   els.userLabel.textContent = me.email;
+  state.memberships = me.memberships || [];
   els.orgSelect.replaceChildren();
-  for (const m of me.memberships || []) {
+  for (const m of state.memberships) {
     const opt = el("option", "", `${m.organization_name} (${m.role})`);
     opt.value = m.organization_id;
     els.orgSelect.appendChild(opt);
@@ -776,18 +797,20 @@ async function initSession() {
   els.authScreen.hidden = true;
   els.appShell.hidden = false;
 
-  if (!me.memberships || me.memberships.length === 0) {
+  if (state.memberships.length === 0) {
     state.orgId = "";
+    state.currentRole = "";
     sessionStorage.removeItem("sf_org_id");
     renderCreateOrgOnboarding();
     return;
   }
 
-  if (!state.orgId || !me.memberships.some((m) => m.organization_id === state.orgId)) {
-    state.orgId = me.memberships[0].organization_id;
+  if (!state.orgId || !state.memberships.some((m) => m.organization_id === state.orgId)) {
+    state.orgId = state.memberships[0].organization_id;
     sessionStorage.setItem("sf_org_id", state.orgId);
   }
   els.orgSelect.value = state.orgId;
+  syncCurrentRole();
   await renderCurrentView();
 }
 
@@ -1055,6 +1078,7 @@ els.loginForm.addEventListener("submit", async (e) => {
 els.orgSelect.addEventListener("change", () => {
   state.orgId = els.orgSelect.value;
   sessionStorage.setItem("sf_org_id", state.orgId);
+  syncCurrentRole();
   renderCurrentView();
 });
 
