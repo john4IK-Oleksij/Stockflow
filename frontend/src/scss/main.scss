@@ -709,11 +709,16 @@
 
 // Origami 3D Folding Square Preloader (StockFlow palette, px only)
 .loader-wrap {
-  min-height: 360px;
+  min-height: calc(100vh - 140px);
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
+}
+
+.loader-scale {
+  transform: scale(1.85);
 }
 
 .loader-square {
