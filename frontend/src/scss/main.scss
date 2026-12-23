@@ -706,3 +706,143 @@
   background-color: rgba(15, 23, 42, 0.72);
   border-color: rgba(148, 163, 184, 0.25);
 }
+
+// Origami 3D Folding Square Preloader (StockFlow palette, px only)
+.loader-wrap {
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.loader-square {
+  width: 96px;
+  height: 96px;
+  position: relative;
+  backface-visibility: hidden;
+  perspective: 1000px;
+  animation: sf-loader-rotate 4s ease-in-out infinite;
+
+  &__outer {
+    width: 48px;
+    height: 48px;
+    position: absolute;
+
+    &--one {
+      transform: rotate(-90deg);
+      top: 0;
+      left: 50%;
+      margin-left: -24px;
+    }
+
+    &--two {
+      transform: rotate(0deg);
+      top: 50%;
+      right: 0;
+      margin-top: -24px;
+    }
+
+    &--three {
+      transform: rotate(-270deg);
+      top: 50%;
+      left: 50%;
+      margin-left: -24px;
+    }
+
+    &--four {
+      transform: rotate(180deg);
+      top: 50%;
+      left: 0;
+      margin-top: -24px;
+    }
+  }
+
+  &__inner {
+    position: absolute;
+
+    &::before,
+    &::after {
+      position: absolute;
+      top: 0;
+      width: 0;
+      height: 0;
+      content: "";
+      perspective: 1000px;
+      transform-origin: 0;
+      border: 24px solid transparent;
+    }
+
+    &::before {
+      left: -24px;
+    }
+
+    &::after {
+      left: 24px;
+      transform-style: preserve-3d;
+      animation: sf-loader-flip 1s ease-in-out infinite forwards;
+    }
+
+    &--one::before {
+      border-right-color: #109963;
+    }
+
+    &--one::after {
+      border-left-color: #0c7c50;
+    }
+
+    &--two::before {
+      border-right-color: #2563eb;
+    }
+
+    &--two::after {
+      border-left-color: #1e40af;
+    }
+
+    &--three::before {
+      border-right-color: #0f766e;
+    }
+
+    &--three::after {
+      border-left-color: #115e59;
+    }
+
+    &--four::before {
+      border-right-color: #d97706;
+    }
+
+    &--four::after {
+      border-left-color: #b45309;
+    }
+  }
+}
+
+@keyframes sf-loader-flip {
+  0% {
+    transform: rotateY(0deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotateY(-180deg) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: rotateY(0deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sf-loader-rotate {
+  0% {
+    transform: rotate(0deg) translate3d(0, 0, 0);
+  }
+  25% {
+    transform: rotate(90deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(180deg) translate3d(0, 0, 0);
+  }
+  75% {
+    transform: rotate(270deg) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: rotate(360deg) translate3d(0, 0, 0);
+  }
+}
