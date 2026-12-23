@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block userlinks %}
+  <form action="{% url 'set_language' %}" method="post" class="admin-lang-form">
+    {% csrf_token %}
+    <input name="next" type="hidden" value="{{ request.get_full_path }}">
+    {% get_current_language as CURRENT_LANG %}
+    <button type="submit" name="language" value="{% if CURRENT_LANG == 'pl' %}uk{% else %}pl{% endif %}">
+      {% if CURRENT_LANG == 'pl' %}PL → UK{% else %}UK → PL{% endif %}
+    </button>
+  </form>
+  / {{ block.super }}
+{% endblock %}

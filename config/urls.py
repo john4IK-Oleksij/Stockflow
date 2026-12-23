@@ -15,6 +15,7 @@ handler500 = "apps.common.error_views.error_500"
 
 urlpatterns = [
     path("", TemplateView.as_view(template_name="index.html"), name="frontend-index"),
+    path("i18n/", include("django.conf.urls.i18n")),
     path("error/<int:code>/", error_views.error_preview, name="error-preview"),
     path("admin/", admin.site.urls),
     path("healthz/", HealthCheckView.as_view(), name="healthz"),
