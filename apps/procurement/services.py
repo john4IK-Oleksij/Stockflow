@@ -104,6 +104,9 @@ class ProcurementService:
                 reference_id=locked_po.id,
                 note=f"Received via {locked_po.order_number}",
             )
+            if item.product.default_cost_price != item.unit_cost:
+                item.product.default_cost_price = item.unit_cost
+                item.product.save(update_fields=["default_cost_price", "updated_at"])
 
         locked_po.status = PurchaseOrder.Status.RECEIVED
         locked_po.received_at = timezone.now()
