@@ -19,6 +19,10 @@ const I18N = {
     addOrder: "Nowe zamówienie zakupu",
     addMember: "Dodaj członka zespołu",
     editItem: "Edytuj",
+    deleteItem: "Usuń",
+    confirmDeleteTitle: "Potwierdź usunięcie",
+    deletedOk: "Usunięto pomyślnie",
+    changeRole: "Zmień rolę",
     poApprove: "Zatwierdź",
     poOrder: "Zamów",
     poReceive: "Przyjmij na magazyn",
@@ -124,6 +128,10 @@ const I18N = {
     addOrder: "Нове замовлення постачальнику",
     addMember: "Додати учасника команди",
     editItem: "Редагувати",
+    deleteItem: "Видалити",
+    confirmDeleteTitle: "Підтвердіть видалення",
+    deletedOk: "Успішно видалено",
+    changeRole: "Змінити роль",
     poApprove: "Затвердити",
     poOrder: "Замовити",
     poReceive: "Прийняти на склад",
@@ -614,8 +622,46 @@ function createEditButton(onClick) {
   return btn;
 }
 
+function createDeleteButton(onClick) {
+  const btn = el("button", "btn btn--sm btn--icon");
+  btn.type = "button";
+  btn.setAttribute("aria-label", t("deleteItem"));
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const p1 = document.createElementNS(svgNS, "polyline");
+  p1.setAttribute("points", "3 6 5 6 21 6");
+  const p2 = document.createElementNS(svgNS, "path");
+  p2.setAttribute("d", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6");
+  const p3 = document.createElementNS(svgNS, "path");
+  p3.setAttribute("d", "M10 11v6M14 11v6");
+  svg.append(p1, p2, p3);
+  btn.appendChild(svg);
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function confirmDelete(label, onConfirm) {
+  openEntityModal(`${t("confirmDeleteTitle")}: ${label}`, [], async () => {
+    await onConfirm();
+    showToast(t("deletedOk"));
+    await renderCurrentView();
+  });
+}
+
 function canEdit() {
   return state.currentRole === "OWNER" || state.currentRole === "MANAGER";
+}
+
+function isOwner() {
+  return state.currentRole === "OWNER";
 }
 
 async function renderProducts() {
@@ -646,7 +692,16 @@ async function renderProducts() {
       (data.results || []).map((p) => {
         const row = [p.sku, p.name, p.unit, p.total_stock, p.min_stock_level];
         if (canEdit()) {
-          row.push(createEditButton(() => openProductModal(p).catch((e) => showToast(e.message))));
+          const actions = el("div", "toolbar__group");
+          actions.appendChild(createEditButton(() => openProductModal(p).catch((e) => showToast(e.message))));
+          if (isOwner()) {
+            actions.appendChild(
+              createDeleteButton(() =>
+                confirmDelete(p.sku, () => apiFetch(`/catalog/products/${p.id}/`, { method: "DELETE" })),
+              ),
+            );
+          }
+          row.push(actions);
         }
         return row;
       }),
@@ -680,7 +735,16 @@ async function renderWarehouses() {
       (whs.results || []).map((w) => {
         const row = [w.code, w.name, w.is_active ? "ACTIVE" : "INACTIVE"];
         if (canEdit()) {
-          row.push(createEditButton(() => openWarehouseModal(w)));
+          const actions = el("div", "toolbar__group");
+          actions.appendChild(createEditButton(() => openWarehouseModal(w)));
+          if (isOwner()) {
+            actions.appendChild(
+              createDeleteButton(() =>
+                confirmDelete(w.code, () => apiFetch(`/warehouses/${w.id}/`, { method: "DELETE" })),
+              ),
+            );
+          }
+          row.push(actions);
         }
         return row;
       }),
@@ -768,7 +832,16 @@ async function renderSuppliers() {
       (data.results || []).map((s) => {
         const row = [s.name, s.email || "—", s.is_active ? "ACTIVE" : "INACTIVE"];
         if (canEdit()) {
-          row.push(createEditButton(() => openSupplierModal(s)));
+          const actions = el("div", "toolbar__group");
+          actions.appendChild(createEditButton(() => openSupplierModal(s)));
+          if (isOwner()) {
+            actions.appendChild(
+              createDeleteButton(() =>
+                confirmDelete(s.name, () => apiFetch(`/procurement/suppliers/${s.id}/`, { method: "DELETE" })),
+              ),
+            );
+          }
+          row.push(actions);
         }
         return row;
       }),
@@ -846,15 +919,60 @@ async function renderTeam() {
   }
 
   const panel = el("section", "panel");
+  const headers = isOwner()
+    ? [t("email"), t("name"), t("role"), t("status"), t("action")]
+    : [t("email"), t("name"), t("role"), t("status")];
   panel.appendChild(
     buildTable(
-      [t("email"), t("name"), t("role"), t("status")],
-      members.map((m) => [
-        m.email,
-        m.full_name || "—",
-        statusBadge(roleLabel(m.role)),
-        m.is_active ? "ACTIVE" : "INACTIVE",
-      ]),
+      headers,
+      members.map((m) => {
+        const row = [
+          m.email,
+          m.full_name || "—",
+          statusBadge(roleLabel(m.role)),
+          m.is_active ? "ACTIVE" : "INACTIVE",
+        ];
+        if (isOwner()) {
+          const actions = el("div", "toolbar__group");
+          actions.appendChild(
+            createEditButton(() =>
+              openEntityModal(
+                `${t("changeRole")}: ${m.email}`,
+                [
+                  {
+                    name: "role",
+                    label: t("role"),
+                    type: "select",
+                    value: m.role,
+                    options: [
+                      { value: "MANAGER", label: roleLabel("MANAGER") },
+                      { value: "VIEWER", label: roleLabel("VIEWER") },
+                      { value: "OWNER", label: roleLabel("OWNER") },
+                    ],
+                  },
+                ],
+                async (v) => {
+                  await apiFetch(`/organizations/members/${m.id}/`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ role: v.role }),
+                  });
+                  showToast(t("saved"));
+                  await renderCurrentView();
+                },
+              ),
+            ),
+          );
+          actions.appendChild(
+            createDeleteButton(() =>
+              confirmDelete(m.email, () =>
+                apiFetch(`/organizations/members/${m.id}/`, { method: "DELETE" }),
+              ),
+            ),
+          );
+          row.push(actions);
+        }
+        return row;
+      }),
     ),
   );
   nodes.push(panel);
