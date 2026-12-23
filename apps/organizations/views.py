@@ -2,21 +2,31 @@
 
 from __future__ import annotations
 
+import secrets
 import uuid
+from datetime import timedelta
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import CustomUser
 from apps.accounts.services import register_user
-from apps.organizations.models import Membership, Organization
+from apps.accounts.throttles import AuthAnonRateThrottle
+from apps.organizations.email_service import send_invite_email_via_brevo
+from apps.organizations.models import Membership, Organization, OrganizationInvite
 from apps.organizations.permissions import IsOrgOwner, IsOrgOwnerOrReadOnly
 from apps.organizations.serializers import (
+    InviteAcceptSerializer,
+    InviteCreateSerializer,
     MembershipCreateSerializer,
     MembershipSerializer,
     MembershipUpdateSerializer,
@@ -204,3 +214,121 @@ class OrganizationMemberDetailView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OrganizationInviteCreateView(APIView):
+    """Create a 15-minute one-time invite and send bilingual HTML + PDF email via Brevo."""
+
+    permission_classes = (IsOrgOwner,)
+
+    @extend_schema(request=InviteCreateSerializer, responses={201: OpenApiTypes.OBJECT})
+    def post(self, request: Request) -> Response:
+        org: Organization = request.organization  # type: ignore[attr-defined]
+        actor: CustomUser = request.user  # type: ignore[assignment]
+        serializer = InviteCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"].strip().lower()
+        full_name = serializer.validated_data.get("full_name", "").strip()
+        role = serializer.validated_data["role"]
+
+        token = secrets.token_urlsafe(32)
+        expires_at = timezone.now() + timedelta(minutes=15)
+        invite = OrganizationInvite.objects.create(
+            organization=org,
+            invited_by=actor,
+            email=email,
+            full_name=full_name,
+            role=role,
+            token=token,
+            expires_at=expires_at,
+        )
+
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        invite_url = f"{base_url}/?invite={token}"
+        email_sent = send_invite_email_via_brevo(
+            to_email=email,
+            full_name=full_name,
+            organization_name=org.name,
+            organization_slug=org.slug,
+            role=role,
+            invite_url=invite_url,
+        )
+
+        return Response(
+            {
+                "id": str(invite.id),
+                "email": invite.email,
+                "role": invite.role,
+                "expires_at": invite.expires_at.isoformat(),
+                "invite_url": invite_url,
+                "email_sent": email_sent,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class OrganizationInviteAcceptView(APIView):
+    """Accept a 15-minute invite, set password, join organization, and return JWT pair."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (AuthAnonRateThrottle,)
+
+    @extend_schema(request=InviteAcceptSerializer, responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
+    def post(self, request: Request) -> Response:
+        serializer = InviteAcceptSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        token = serializer.validated_data["token"]
+        password = serializer.validated_data["password"]
+        full_name = serializer.validated_data.get("full_name", "").strip()
+
+        invite = (
+            OrganizationInvite.objects.select_for_update()
+            .select_related("organization")
+            .filter(token=token, used_at__isnull=True)
+            .first()
+        )
+        if invite is None or invite.expires_at < timezone.now():
+            return Response(
+                {"detail": "Invite link is invalid or has expired (15 min limit)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = CustomUser.objects.filter(email__iexact=invite.email).first()
+        if user is None:
+            user = register_user(
+                email=invite.email,
+                password=password,
+                full_name=full_name or invite.full_name,
+            )
+        else:
+            user.set_password(password)
+            if full_name:
+                user.full_name = full_name
+            user.is_active = True
+            user.save(update_fields=["password", "full_name", "is_active", "updated_at"])
+
+        try:
+            add_member(organization=invite.organization, user=user, role=invite.role)
+        except MembershipConflictError:
+            pass
+
+        invite.used_at = timezone.now()
+        invite.save(update_fields=["used_at", "updated_at"])
+
+        refresh = RefreshToken.for_user(user)
+        refresh["token_version"] = user.token_version
+        access = refresh.access_token
+        access["token_version"] = user.token_version
+
+        return Response(
+            {
+                "access": str(access),
+                "refresh": str(refresh),
+                "organization_id": str(invite.organization_id),
+            },
+            status=status.HTTP_200_OK,
+        )

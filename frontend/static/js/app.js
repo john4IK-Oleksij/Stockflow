@@ -28,6 +28,10 @@ const I18N = {
     newPassword: "Nowe hasło (min. 8 znaków)",
     passwordChanged: "Hasło zmienione — zaloguj się ponownie.",
     tempPasswordLabel: "Hasło (dla nowego konta)",
+    inviteSent: "Zaproszenie wysłane na e-mail (ważne 15 min)",
+    inviteCreatedNoSmtp: "Link zaproszenia (ważny 15 min):",
+    inviteSubtitle: "Aktywuj konto z zaproszenia (ważne 15 min)",
+    activateBtn: "Aktywuj konto",
     poApprove: "Zatwierdź",
     poOrder: "Zamów",
     poReceive: "Przyjmij na magazyn",
@@ -144,6 +148,10 @@ const I18N = {
     newPassword: "Новий пароль (мін. 8 символів)",
     passwordChanged: "Пароль змінено — увійдіть повторно.",
     tempPasswordLabel: "Пароль (для нового акаунта)",
+    inviteSent: "Запрошення надіслано на e-mail (діє 15 хв)",
+    inviteCreatedNoSmtp: "Посилання-запрошення (діє 15 хв):",
+    inviteSubtitle: "Активуйте акаунт із запрошення (діє 15 хв)",
+    activateBtn: "Активувати акаунт",
     poApprove: "Затвердити",
     poOrder: "Замовити",
     poReceive: "Прийняти на склад",
@@ -257,6 +265,7 @@ const els = {
   appShell: document.getElementById("app-shell"),
   loginForm: document.getElementById("login-form"),
   registerForm: document.getElementById("register-form"),
+  inviteForm: document.getElementById("invite-form"),
   tabLogin: document.getElementById("tab-login"),
   tabRegister: document.getElementById("tab-register"),
   entityModal: document.getElementById("entity-modal"),
@@ -363,6 +372,68 @@ async function apiFetch(path, options = {}, retried = false) {
     throw new Error(data.detail || JSON.stringify(data));
   }
   return data;
+}
+
+function wrapPasswordInput(input) {
+  input.classList.add("password-field__input");
+  const wrap = el("div", "password-field");
+  const btn = el("button", "password-field__toggle");
+  btn.type = "button";
+  btn.setAttribute("aria-label", "Toggle password");
+  btn.setAttribute("aria-pressed", "false");
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const closedSvg = document.createElementNS(svgNS, "svg");
+  closedSvg.setAttribute("class", "password-field__icon password-field__icon--closed");
+  closedSvg.setAttribute("viewBox", "0 0 24 24");
+  closedSvg.setAttribute("width", "18");
+  closedSvg.setAttribute("height", "18");
+  closedSvg.setAttribute("fill", "none");
+  closedSvg.setAttribute("stroke", "currentColor");
+  closedSvg.setAttribute("stroke-width", "2");
+  closedSvg.setAttribute("stroke-linecap", "round");
+  closedSvg.setAttribute("stroke-linejoin", "round");
+  for (const d of [
+    "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94",
+    "M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19",
+  ]) {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", d);
+    closedSvg.appendChild(p);
+  }
+  const line = document.createElementNS(svgNS, "line");
+  line.setAttribute("x1", "1");
+  line.setAttribute("y1", "1");
+  line.setAttribute("x2", "23");
+  line.setAttribute("y2", "23");
+  closedSvg.appendChild(line);
+
+  const openSvg = document.createElementNS(svgNS, "svg");
+  openSvg.setAttribute("class", "password-field__icon password-field__icon--open");
+  openSvg.setAttribute("viewBox", "0 0 24 24");
+  openSvg.setAttribute("width", "18");
+  openSvg.setAttribute("height", "18");
+  openSvg.setAttribute("fill", "none");
+  openSvg.setAttribute("stroke", "currentColor");
+  openSvg.setAttribute("stroke-width", "2");
+  openSvg.setAttribute("stroke-linecap", "round");
+  openSvg.setAttribute("stroke-linejoin", "round");
+  const op = document.createElementNS(svgNS, "path");
+  op.setAttribute("d", "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z");
+  const oc = document.createElementNS(svgNS, "circle");
+  oc.setAttribute("cx", "12");
+  oc.setAttribute("cy", "12");
+  oc.setAttribute("r", "3");
+  openSvg.append(op, oc);
+
+  btn.append(closedSvg, openSvg);
+  btn.addEventListener("click", () => {
+    const isHidden = input.type === "password";
+    input.type = isHidden ? "text" : "password";
+    btn.setAttribute("aria-pressed", String(isHidden));
+  });
+  wrap.append(input, btn);
+  return wrap;
 }
 
 function el(tag, className, text) {
@@ -1115,9 +1186,9 @@ async function renderSettings() {
   newPw.required = true;
 
   const pg1 = el("div", "form__group");
-  pg1.append(el("label", "form__label", t("currentPassword")), curPw);
+  pg1.append(el("label", "form__label", t("currentPassword")), wrapPasswordInput(curPw));
   const pg2 = el("div", "form__group");
-  pg2.append(el("label", "form__label", t("newPassword")), newPw);
+  pg2.append(el("label", "form__label", t("newPassword")), wrapPasswordInput(newPw));
   const pwBtn = el("button", "btn btn--primary", t("save"));
   pwBtn.type = "submit";
   pwForm.append(pg1, pg2, pwBtn);
@@ -1319,7 +1390,7 @@ function openEntityModal(title, fieldDefs, onSubmit) {
     }
     if (def.required) field.required = true;
     inputs[def.name] = field;
-    grp.appendChild(field);
+    grp.appendChild(def.type === "password" ? wrapPasswordInput(field) : field);
     els.entityFormFields.appendChild(grp);
   }
   currentEntitySubmit = async () => {
@@ -1477,7 +1548,6 @@ function openMemberModal() {
     [
       { name: "email", label: t("email"), type: "email", required: true },
       { name: "full_name", label: t("fullName") },
-      { name: "password", label: t("tempPasswordLabel"), type: "password" },
       {
         name: "role",
         label: t("role"),
@@ -1490,14 +1560,19 @@ function openMemberModal() {
       },
     ],
     async (v) => {
-      const payload = { email: v.email.trim(), role: v.role };
-      if (v.full_name && v.full_name.trim()) payload.full_name = v.full_name.trim();
-      if (v.password) payload.password = v.password;
-      await apiFetch("/organizations/members/", {
+      const res = await apiFetch("/organizations/invites/", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          email: v.email.trim(),
+          full_name: (v.full_name || "").trim(),
+          role: v.role,
+        }),
       });
-      showToast(t("saved"));
+      if (res.email_sent) {
+        showToast(t("inviteSent"));
+      } else {
+        showToast(`${t("inviteCreatedNoSmtp")} ${res.invite_url}`);
+      }
       await renderCurrentView();
     },
   );
@@ -1713,7 +1788,38 @@ els.mvForm.addEventListener("submit", async (e) => {
 
 applyTheme();
 applyTranslations();
-if (state.accessToken) {
+
+const urlParams = new URLSearchParams(window.location.search);
+const inviteToken = urlParams.get("invite");
+if (inviteToken && els.inviteForm) {
+  els.loginForm.hidden = true;
+  els.registerForm.hidden = true;
+  els.inviteForm.hidden = false;
+  els.inviteForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const data = await apiFetch("/organizations/invites/accept/", {
+        method: "POST",
+        body: JSON.stringify({
+          token: inviteToken,
+          full_name: document.getElementById("invite-name").value.trim(),
+          password: document.getElementById("invite-password").value,
+        }),
+      });
+      state.accessToken = data.access;
+      state.refreshToken = data.refresh || "";
+      state.orgId = data.organization_id || "";
+      sessionStorage.setItem("sf_access", data.access);
+      if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
+      if (data.organization_id) sessionStorage.setItem("sf_org_id", data.organization_id);
+      window.history.replaceState({}, "", "/");
+      els.inviteForm.hidden = true;
+      await initSession();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+} else if (state.accessToken) {
   initSession().catch(() => {
     sessionStorage.clear();
   });
