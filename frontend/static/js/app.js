@@ -79,6 +79,7 @@ const I18N = {
     saved: "Zapisano zmiany",
     needOrderPrereqs: "Najpierw dodaj dostawcę, magazyn i produkt.",
     needMovementPrereqs: "Najpierw dodaj magazyn i produkt.",
+    sessionExpired: "Sesja wygasła — zaloguj się ponownie.",
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -156,6 +157,7 @@ const I18N = {
     saved: "Зміни збережено",
     needOrderPrereqs: "Спочатку додайте постачальника, склад і товар.",
     needMovementPrereqs: "Спочатку додайте склад і товар.",
+    sessionExpired: "Сесія завершилася — увійдіть повторно.",
   },
 };
 
@@ -163,6 +165,7 @@ const state = {
   lang: localStorage.getItem("sf_lang") || "pl",
   theme: localStorage.getItem("sf_theme") || "light",
   accessToken: sessionStorage.getItem("sf_access") || "",
+  refreshToken: sessionStorage.getItem("sf_refresh") || "",
   orgId: sessionStorage.getItem("sf_org_id") || "",
   currentRole: "",
   memberships: [],
@@ -230,7 +233,25 @@ function showToast(msg) {
   }, 3500);
 }
 
-async function apiFetch(path, options = {}) {
+async function refreshAccessToken() {
+  if (!state.refreshToken) return false;
+  const res = await fetch(`${API_BASE}/auth/token/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh: state.refreshToken }),
+  });
+  if (!res.ok) return false;
+  const data = await res.json();
+  state.accessToken = data.access;
+  sessionStorage.setItem("sf_access", data.access);
+  if (data.refresh) {
+    state.refreshToken = data.refresh;
+    sessionStorage.setItem("sf_refresh", data.refresh);
+  }
+  return true;
+}
+
+async function apiFetch(path, options = {}, retried = false) {
   const headers = {
     "Content-Type": "application/json",
     ...(options.headers || {}),
@@ -242,6 +263,19 @@ async function apiFetch(path, options = {}) {
     headers["X-Organization-ID"] = state.orgId;
   }
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 401 && !retried && !path.startsWith("/auth/")) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiFetch(path, options, true);
+    }
+    sessionStorage.clear();
+    state.accessToken = "";
+    state.refreshToken = "";
+    state.orgId = "";
+    els.appShell.hidden = true;
+    els.authScreen.hidden = false;
+    throw new Error(t("sessionExpired"));
+  }
   if (res.status === 204) {
     return null;
   }
@@ -1121,7 +1155,9 @@ els.registerForm.addEventListener("submit", async (e) => {
       body: JSON.stringify({ email, password }),
     });
     state.accessToken = data.access;
+    state.refreshToken = data.refresh || "";
     sessionStorage.setItem("sf_access", data.access);
+    if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
     await initSession();
   } catch (err) {
     showToast(err.message);
@@ -1150,7 +1186,9 @@ els.loginForm.addEventListener("submit", async (e) => {
       }),
     });
     state.accessToken = data.access;
+    state.refreshToken = data.refresh || "";
     sessionStorage.setItem("sf_access", data.access);
+    if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
     await initSession();
   } catch (err) {
     showToast(err.message);
