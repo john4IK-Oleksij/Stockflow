@@ -774,11 +774,13 @@
   flex-shrink: 0;
 }
 
-.chart-legend__dot--0 { background-color: #109963; }
-.chart-legend__dot--1 { background-color: #2563eb; }
+.chart-legend__dot--0 { background-color: #2563eb; }
+.chart-legend__dot--1 { background-color: #7c3aed; }
 .chart-legend__dot--2 { background-color: #0f766e; }
 .chart-legend__dot--3 { background-color: #d97706; }
-.chart-legend__dot--4 { background-color: #7c3aed; }
+.chart-legend__dot--4 { background-color: #0284c7; }
+.chart-legend__dot--in { background-color: #109963; }
+.chart-legend__dot--out { background-color: #e11d48; }
 
 .chart-bars__svg {
   width: 100%;
