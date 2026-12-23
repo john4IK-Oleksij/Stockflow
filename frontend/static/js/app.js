@@ -1060,6 +1060,8 @@ async function openOrderModal() {
     showToast(t("needOrderPrereqs"));
     return;
   }
+  const costByProductId = new Map(prodList.map((p) => [p.id, p.default_cost_price || "0.00"]));
+  const initialCost = costByProductId.get(prodList[0].id) || "0.00";
   openEntityModal(
     t("addOrder"),
     [
@@ -1068,7 +1070,7 @@ async function openOrderModal() {
       { name: "warehouse", label: t("warehouse"), type: "select", required: true, options: whList.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` })) },
       { name: "product", label: t("product"), type: "select", required: true, options: prodList.map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` })) },
       { name: "quantity", label: t("quantity"), type: "number", step: "0.001", min: "0.001", required: true, value: "10" },
-      { name: "unit_cost", label: t("costPrice"), type: "number", step: "0.01", min: "0", required: true, value: "100.00" },
+      { name: "unit_cost", label: t("costPrice"), type: "number", step: "0.01", min: "0", required: true, value: initialCost },
     ],
     async (v) => {
       await apiFetch("/procurement/orders/", {
@@ -1084,6 +1086,15 @@ async function openOrderModal() {
       await renderCurrentView();
     },
   );
+
+  const modalFields = els.entityFormFields.querySelectorAll(".form__input");
+  const productSelect = modalFields[3];
+  const costInput = modalFields[5];
+  if (productSelect && costInput) {
+    productSelect.addEventListener("change", () => {
+      costInput.value = costByProductId.get(productSelect.value) || "0.00";
+    });
+  }
 }
 
 function openMemberModal() {
