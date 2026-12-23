@@ -772,11 +772,13 @@
     border-radius: 50%;
     flex-shrink: 0;
 
-    &--0 { background-color: #109963; }
-    &--1 { background-color: #2563eb; }
+    &--0 { background-color: #2563eb; }
+    &--1 { background-color: #7c3aed; }
     &--2 { background-color: #0f766e; }
     &--3 { background-color: #d97706; }
-    &--4 { background-color: #7c3aed; }
+    &--4 { background-color: #0284c7; }
+    &--in { background-color: #109963; }
+    &--out { background-color: #e11d48; }
   }
 }
 

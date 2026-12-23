@@ -69,6 +69,8 @@ const I18N = {
     chartTotal: "Łącznie",
     chartIn: "Przyjęcia (IN)",
     chartOut: "Wydania (OUT)",
+    viewTable: "Tabela",
+    viewCharts: "Wykresy",
     movementType: "Typ operacji",
     product: "Produkt",
     warehouse: "Magazyn",
@@ -195,6 +197,8 @@ const I18N = {
     chartTotal: "Усього",
     chartIn: "Надходження (IN)",
     chartOut: "Витрата (OUT)",
+    viewTable: "Таблиця",
+    viewCharts: "Графіки",
     movementType: "Тип операції",
     product: "Товар",
     warehouse: "Склад",
@@ -266,6 +270,7 @@ const state = {
   currentRole: "",
   memberships: [],
   currentView: "dashboard",
+  analyticsMode: "table",
   search: "",
   products: [],
   warehouses: [],
@@ -616,7 +621,7 @@ async function downloadCsvExport() {
   }
 }
 
-const CHART_COLORS = ["#109963", "#2563eb", "#0f766e", "#d97706", "#7c3aed"];
+const CHART_COLORS = ["#2563eb", "#7c3aed", "#0f766e", "#d97706", "#0284c7"];
 
 function buildDonutChart(valuation, totalStr, currency) {
   const wrap = el("div", "chart-donut");
@@ -702,9 +707,9 @@ function buildMovementsBarChart(movements) {
   const wrap = el("div", "chart-bars");
   const leg = el("div", "chart-bars__legend");
   const l1 = el("span", "chart-legend__left");
-  l1.append(el("span", "chart-legend__dot chart-legend__dot--1"), el("span", "", t("chartIn")));
+  l1.append(el("span", "chart-legend__dot chart-legend__dot--in"), el("span", "", t("chartIn")));
   const l2 = el("span", "chart-legend__left");
-  l2.append(el("span", "chart-legend__dot chart-legend__dot--0"), el("span", "", t("chartOut")));
+  l2.append(el("span", "chart-legend__dot chart-legend__dot--out"), el("span", "", t("chartOut")));
   leg.append(l1, l2);
   wrap.appendChild(leg);
 
@@ -731,7 +736,7 @@ function buildMovementsBarChart(movements) {
     rIn.setAttribute("width", "16");
     rIn.setAttribute("height", String(Math.max(2, hIn)));
     rIn.setAttribute("rx", "3");
-    rIn.setAttribute("fill", "#2563eb");
+    rIn.setAttribute("fill", "#109963");
 
     const rOut = document.createElementNS(svgNS, "rect");
     rOut.setAttribute("x", String(xBase + 19));
@@ -739,7 +744,7 @@ function buildMovementsBarChart(movements) {
     rOut.setAttribute("width", "16");
     rOut.setAttribute("height", String(Math.max(2, hOut)));
     rOut.setAttribute("rx", "3");
-    rOut.setAttribute("fill", "#109963");
+    rOut.setAttribute("fill", "#e11d48");
 
     const lbl = document.createElementNS(svgNS, "text");
     lbl.setAttribute("x", String(xBase + 17));
@@ -1149,16 +1154,62 @@ async function renderMovements() {
 }
 
 async function renderAnalytics() {
-  const [top, val, bals] = await Promise.all([
+  const [summary, top, val, bals, movements] = await Promise.all([
+    apiFetch("/analytics/summary/"),
     apiFetch("/analytics/top-moving/?days=30"),
     apiFetch("/analytics/valuation-by-warehouse/"),
     apiFetch("/warehouses/balances/?page_size=100"),
+    apiFetch("/inventory/movements/?page_size=50"),
   ]);
   const toolbar = el("div", "toolbar");
+  const grp = el("div", "toolbar__group");
   const expBtn = el("button", "btn btn--primary", t("exportCsv"));
   expBtn.type = "button";
   expBtn.addEventListener("click", () => downloadCsvExport());
-  toolbar.appendChild(expBtn);
+
+  const tableBtn = el(
+    "button",
+    `btn ${state.analyticsMode === "table" ? "btn--primary" : ""}`,
+    t("viewTable"),
+  );
+  tableBtn.type = "button";
+  tableBtn.addEventListener("click", () => {
+    state.analyticsMode = "table";
+    renderCurrentView();
+  });
+
+  const chartBtn = el(
+    "button",
+    `btn ${state.analyticsMode === "charts" ? "btn--primary" : ""}`,
+    t("viewCharts"),
+  );
+  chartBtn.type = "button";
+  chartBtn.addEventListener("click", () => {
+    state.analyticsMode = "charts";
+    renderCurrentView();
+  });
+
+  grp.append(expBtn, tableBtn, chartBtn);
+  toolbar.appendChild(grp);
+
+  if (state.analyticsMode === "charts") {
+    const chartsGrid = el("div", "dashboard-grid");
+    const flowPanel = el("section", "panel");
+    const flowHeader = el("div", "panel__header");
+    flowHeader.appendChild(el("h2", "panel__title", t("chartFlowTitle")));
+    flowPanel.append(flowHeader, buildMovementsBarChart(movements.results || []));
+
+    const donutPanel = el("section", "panel");
+    const donutHeader = el("div", "panel__header");
+    donutHeader.appendChild(el("h2", "panel__title", t("chartStructureTitle")));
+    donutPanel.append(
+      donutHeader,
+      buildDonutChart(val, summary.total_valuation, summary.currency),
+    );
+    chartsGrid.append(flowPanel, donutPanel);
+    els.viewContainer.replaceChildren(toolbar, chartsGrid);
+    return;
+  }
 
   const pReport = el("section", "panel");
   const hReport = el("div", "panel__header");
