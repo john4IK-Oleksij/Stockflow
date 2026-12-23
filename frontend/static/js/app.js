@@ -102,6 +102,11 @@ const I18N = {
       Warehouse: "Magazyn",
       Supplier: "Dostawca",
     },
+    roles: {
+      OWNER: "Właściciel",
+      MANAGER: "Menedżer",
+      VIEWER: "Obserwator",
+    },
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -201,6 +206,11 @@ const I18N = {
       Product: "Товар",
       Warehouse: "Склад",
       Supplier: "Постачальник",
+    },
+    roles: {
+      OWNER: "Власник",
+      MANAGER: "Менеджер",
+      VIEWER: "Спостерігач",
     },
   },
 };
@@ -342,6 +352,11 @@ function el(tag, className, text) {
     node.textContent = String(text);
   }
   return node;
+}
+
+function roleLabel(role) {
+  const dict = I18N[state.lang] || I18N.pl;
+  return (dict.roles && dict.roles[role]) || role;
 }
 
 function statusBadge(status) {
@@ -642,8 +657,9 @@ async function renderProducts() {
 }
 
 async function renderWarehouses() {
+  const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
   const [whs, bals] = await Promise.all([
-    apiFetch("/warehouses/"),
+    apiFetch(`/warehouses/${q}`),
     apiFetch("/warehouses/balances/"),
   ]);
   const nodes = [];
@@ -688,7 +704,8 @@ async function renderWarehouses() {
 }
 
 async function renderOrders() {
-  const data = await apiFetch("/procurement/orders/");
+  const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
+  const data = await apiFetch(`/procurement/orders/${q}`);
   const toolbar = el("div", "toolbar");
   const addPoBtn = el("button", "btn btn--primary", `+ ${t("addOrder")}`);
   addPoBtn.type = "button";
@@ -731,7 +748,8 @@ async function renderOrders() {
 }
 
 async function renderSuppliers() {
-  const data = await apiFetch("/procurement/suppliers/");
+  const q = state.search ? `?search=${encodeURIComponent(state.search)}` : "";
+  const data = await apiFetch(`/procurement/suppliers/${q}`);
   const nodes = [];
   if (canEdit()) {
     const toolbar = el("div", "toolbar");
@@ -807,7 +825,16 @@ async function renderAnalytics() {
 }
 
 async function renderTeam() {
-  const members = await apiFetch("/organizations/members/");
+  let members = await apiFetch("/organizations/members/");
+  if (state.search) {
+    const term = state.search.toLowerCase();
+    members = members.filter(
+      (m) =>
+        (m.email && m.email.toLowerCase().includes(term)) ||
+        (m.full_name && m.full_name.toLowerCase().includes(term)) ||
+        (m.role && m.role.toLowerCase().includes(term)),
+    );
+  }
   const nodes = [];
   if (state.currentRole === "OWNER") {
     const toolbar = el("div", "toolbar");
@@ -825,7 +852,7 @@ async function renderTeam() {
       members.map((m) => [
         m.email,
         m.full_name || "—",
-        statusBadge(m.role),
+        statusBadge(roleLabel(m.role)),
         m.is_active ? "ACTIVE" : "INACTIVE",
       ]),
     ),
@@ -917,13 +944,17 @@ function createLoader() {
   return wrap;
 }
 
+const SEARCHABLE_VIEWS = new Set(["products", "warehouses", "orders", "suppliers", "team"]);
+
 let activeRenderSeq = 0;
 
 async function renderCurrentView() {
   if (!state.orgId) {
+    els.globalSearch.hidden = true;
     renderCreateOrgOnboarding();
     return;
   }
+  els.globalSearch.hidden = !SEARCHABLE_VIEWS.has(state.currentView);
   const seq = ++activeRenderSeq;
   const [titleKey, fn] = VIEW_RENDERERS[state.currentView] || VIEW_RENDERERS.dashboard;
   els.viewTitle.textContent = t(titleKey);
@@ -1002,7 +1033,7 @@ async function initSession() {
   state.memberships = me.memberships || [];
   els.orgSelect.replaceChildren();
   for (const m of state.memberships) {
-    const opt = el("option", "", `${m.organization_name} (${m.role})`);
+    const opt = el("option", "", `${m.organization_name} (${roleLabel(m.role)})`);
     opt.value = m.organization_id;
     els.orgSelect.appendChild(opt);
   }
@@ -1215,9 +1246,9 @@ function openMemberModal() {
         label: t("role"),
         type: "select",
         options: [
-          { value: "MANAGER", label: "MANAGER" },
-          { value: "VIEWER", label: "VIEWER" },
-          { value: "OWNER", label: "OWNER" },
+          { value: "MANAGER", label: roleLabel("MANAGER") },
+          { value: "VIEWER", label: roleLabel("VIEWER") },
+          { value: "OWNER", label: roleLabel("OWNER") },
         ],
       },
     ],
@@ -1350,11 +1381,15 @@ for (const btn of document.querySelectorAll(".js-theme-toggle")) {
   });
 }
 
+let searchTimer = null;
 els.globalSearch.addEventListener("input", () => {
   state.search = els.globalSearch.value.trim();
-  if (state.currentView === "products") {
-    renderProducts();
-  }
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    if (SEARCHABLE_VIEWS.has(state.currentView)) {
+      renderCurrentView();
+    }
+  }, 300);
 });
 
 for (const btn of document.querySelectorAll(".sidebar__link")) {
@@ -1364,6 +1399,8 @@ for (const btn of document.querySelectorAll(".sidebar__link")) {
     }
     btn.classList.add("sidebar__link--active");
     state.currentView = btn.dataset.view;
+    state.search = "";
+    els.globalSearch.value = "";
     renderCurrentView();
   });
 }
