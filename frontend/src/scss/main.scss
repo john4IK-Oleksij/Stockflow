@@ -800,8 +800,14 @@
     &--2 { background-color: #0f766e; }
     &--3 { background-color: #d97706; }
     &--4 { background-color: #0284c7; }
+    &--5 { background-color: #4f46e5; }
+    &--6 { background-color: #ea580c; }
+    &--7 { background-color: #0891b2; }
+    &--8 { background-color: #c026d3; }
+    &--9 { background-color: #65a30d; }
     &--in { background-color: #109963; }
     &--out { background-color: #e11d48; }
+    &--all { background-color: var(--text-secondary); }
   }
 }
 
@@ -893,40 +899,45 @@
   &--2 { color: #0f766e; }
   &--3 { color: #d97706; }
   &--4 { color: #0284c7; }
+  &--5 { color: #4f46e5; }
+  &--6 { color: #ea580c; }
+  &--7 { color: #0891b2; }
+  &--8 { color: #c026d3; }
+  &--9 { color: #65a30d; }
 }
 
 .segmented-tabs {
   display: inline-flex;
   align-items: center;
-  padding: 3px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-subtle);
-  gap: 2px;
+  gap: 18px;
 
   &__btn {
-    padding: 6px 14px;
-    border-radius: 6px;
-    border: 1px solid transparent;
+    padding: 4px 2px;
+    border: none;
+    border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: color 0.15s ease, border-color 0.15s ease;
 
     &:hover {
       color: var(--text-primary);
     }
 
     &--active {
-      background-color: var(--bg-surface);
-      color: var(--text-primary);
-      border-color: var(--accent);
-      font-weight: 600;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      color: #109963;
+      border-bottom-color: #109963;
+      font-weight: 700;
     }
   }
+}
+
+.analytics-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 .loader-square {
