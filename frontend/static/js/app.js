@@ -64,6 +64,11 @@ const I18N = {
     valuationByWhTitle: "Wartość wg magazynu",
     stockReportTitle: "Raport stanów magazynowych (HTML)",
     topMovingTitle: "Najczęściej wydawane (30 dni)",
+    chartFlowTitle: "Ruch zapasów (IN vs OUT)",
+    chartStructureTitle: "Struktura zapasów",
+    chartTotal: "Łącznie",
+    chartIn: "Przyjęcia (IN)",
+    chartOut: "Wydania (OUT)",
     movementType: "Typ operacji",
     product: "Produkt",
     warehouse: "Magazyn",
@@ -185,6 +190,11 @@ const I18N = {
     valuationByWhTitle: "Оцінка по складах",
     stockReportTitle: "Звіт по залишках на складах (HTML)",
     topMovingTitle: "Найбільше списань (30 днів)",
+    chartFlowTitle: "Рух запасів (IN vs OUT)",
+    chartStructureTitle: "Структура запасів",
+    chartTotal: "Усього",
+    chartIn: "Надходження (IN)",
+    chartOut: "Витрата (OUT)",
     movementType: "Тип операції",
     product: "Товар",
     warehouse: "Склад",
@@ -606,12 +616,152 @@ async function downloadCsvExport() {
   }
 }
 
+const CHART_COLORS = ["#109963", "#2563eb", "#0f766e", "#d97706", "#7c3aed"];
+
+function buildDonutChart(valuation, totalStr, currency) {
+  const wrap = el("div", "chart-donut");
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "chart-donut__svg");
+  svg.setAttribute("viewBox", "0 0 120 120");
+
+  const r = 44;
+  const circ = 2 * Math.PI * r;
+  const total = valuation.reduce((acc, v) => acc + (Number(v.total_valuation) || 0), 0);
+
+  const bg = document.createElementNS(svgNS, "circle");
+  bg.setAttribute("cx", "60");
+  bg.setAttribute("cy", "60");
+  bg.setAttribute("r", String(r));
+  bg.setAttribute("fill", "none");
+  bg.setAttribute("stroke", "var(--border-color)");
+  bg.setAttribute("stroke-width", "16");
+  svg.appendChild(bg);
+
+  let offset = 0;
+  const legend = el("div", "chart-legend");
+  valuation.forEach((v, idx) => {
+    const val = Number(v.total_valuation) || 0;
+    const pct = total > 0 ? (val / total) * 100 : 0;
+    if (val > 0) {
+      const seg = document.createElementNS(svgNS, "circle");
+      const dash = (pct / 100) * circ;
+      seg.setAttribute("cx", "60");
+      seg.setAttribute("cy", "60");
+      seg.setAttribute("r", String(r));
+      seg.setAttribute("fill", "none");
+      seg.setAttribute("stroke", CHART_COLORS[idx % CHART_COLORS.length]);
+      seg.setAttribute("stroke-width", "16");
+      seg.setAttribute("stroke-dasharray", `${dash} ${circ - dash}`);
+      seg.setAttribute("stroke-dashoffset", String(-offset));
+      seg.setAttribute("transform", "rotate(-90 60 60)");
+      svg.appendChild(seg);
+      offset += dash;
+    }
+
+    const row = el("div", "chart-legend__item");
+    const left = el("div", "chart-legend__left");
+    left.append(
+      el("span", `chart-legend__dot chart-legend__dot--${idx % 5}`),
+      el("span", "", `${v.code} — ${v.name}`),
+    );
+    row.append(left, el("strong", "", `${pct.toFixed(1)}%`));
+    legend.appendChild(row);
+  });
+
+  const cText = document.createElementNS(svgNS, "text");
+  cText.setAttribute("x", "60");
+  cText.setAttribute("y", "58");
+  cText.setAttribute("text-anchor", "middle");
+  cText.setAttribute("class", "chart-donut__center");
+  cText.textContent = `${totalStr}`;
+  const cSub = document.createElementNS(svgNS, "text");
+  cSub.setAttribute("x", "60");
+  cSub.setAttribute("y", "72");
+  cSub.setAttribute("text-anchor", "middle");
+  cSub.setAttribute("class", "chart-donut__sub");
+  cSub.textContent = `${currency} (${t("chartTotal")})`;
+  svg.append(cText, cSub);
+
+  wrap.append(svg, legend);
+  return wrap;
+}
+
+function buildMovementsBarChart(movements) {
+  const byDay = new Map();
+  for (const m of movements) {
+    const day = m.created_at.slice(5, 10);
+    if (!byDay.has(day)) byDay.set(day, { inQty: 0, outQty: 0 });
+    const entry = byDay.get(day);
+    const qty = Number(m.quantity) || 0;
+    if (m.movement_type === "IN") entry.inQty += qty;
+    if (m.movement_type === "OUT") entry.outQty += qty;
+  }
+  const days = Array.from(byDay.entries()).reverse().slice(-8);
+
+  const wrap = el("div", "chart-bars");
+  const leg = el("div", "chart-bars__legend");
+  const l1 = el("span", "chart-legend__left");
+  l1.append(el("span", "chart-legend__dot chart-legend__dot--1"), el("span", "", t("chartIn")));
+  const l2 = el("span", "chart-legend__left");
+  l2.append(el("span", "chart-legend__dot chart-legend__dot--0"), el("span", "", t("chartOut")));
+  leg.append(l1, l2);
+  wrap.appendChild(leg);
+
+  if (days.length === 0) {
+    wrap.appendChild(el("p", "", t("empty")));
+    return wrap;
+  }
+
+  const maxVal = Math.max(1, ...days.flatMap(([, d]) => [d.inQty, d.outQty]));
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "chart-bars__svg");
+  const width = Math.max(320, days.length * 56);
+  svg.setAttribute("viewBox", `0 0 ${width} 170`);
+
+  days.forEach(([day, d], idx) => {
+    const xBase = idx * 54 + 14;
+    const hIn = Math.round((d.inQty / maxVal) * 125);
+    const hOut = Math.round((d.outQty / maxVal) * 125);
+
+    const rIn = document.createElementNS(svgNS, "rect");
+    rIn.setAttribute("x", String(xBase));
+    rIn.setAttribute("y", String(140 - hIn));
+    rIn.setAttribute("width", "16");
+    rIn.setAttribute("height", String(Math.max(2, hIn)));
+    rIn.setAttribute("rx", "3");
+    rIn.setAttribute("fill", "#2563eb");
+
+    const rOut = document.createElementNS(svgNS, "rect");
+    rOut.setAttribute("x", String(xBase + 19));
+    rOut.setAttribute("y", String(140 - hOut));
+    rOut.setAttribute("width", "16");
+    rOut.setAttribute("height", String(Math.max(2, hOut)));
+    rOut.setAttribute("rx", "3");
+    rOut.setAttribute("fill", "#109963");
+
+    const lbl = document.createElementNS(svgNS, "text");
+    lbl.setAttribute("x", String(xBase + 17));
+    lbl.setAttribute("y", "160");
+    lbl.setAttribute("text-anchor", "middle");
+    lbl.setAttribute("class", "chart-bars__label");
+    lbl.textContent = day;
+
+    svg.append(rIn, rOut, lbl);
+  });
+
+  wrap.appendChild(svg);
+  return wrap;
+}
+
 async function renderDashboard() {
-  const [summary, lowStock, valuation, orders] = await Promise.all([
+  const [summary, lowStock, valuation, orders, movements] = await Promise.all([
     apiFetch("/analytics/summary/"),
     apiFetch("/analytics/low-stock/"),
     apiFetch("/analytics/valuation-by-warehouse/"),
     apiFetch("/procurement/orders/"),
+    apiFetch("/inventory/movements/?page_size=50"),
   ]);
 
   const toolbar = el("div", "toolbar");
@@ -638,6 +788,23 @@ async function renderDashboard() {
     card.append(el("h2", "kpi-card__label", label), el("p", "kpi-card__value", val));
     kpis.appendChild(card);
   }
+
+  const chartsGrid = el("div", "dashboard-grid");
+
+  const flowPanel = el("section", "panel");
+  const flowHeader = el("div", "panel__header");
+  flowHeader.appendChild(el("h2", "panel__title", t("chartFlowTitle")));
+  flowPanel.append(flowHeader, buildMovementsBarChart(movements.results || []));
+
+  const donutPanel = el("section", "panel");
+  const donutHeader = el("div", "panel__header");
+  donutHeader.appendChild(el("h2", "panel__title", t("chartStructureTitle")));
+  donutPanel.append(
+    donutHeader,
+    buildDonutChart(valuation, summary.total_valuation, summary.currency),
+  );
+
+  chartsGrid.append(flowPanel, donutPanel);
 
   const grid = el("div", "dashboard-grid");
 
@@ -700,7 +867,7 @@ async function renderDashboard() {
     ),
   );
 
-  els.viewContainer.replaceChildren(toolbar, kpis, grid, poPanel);
+  els.viewContainer.replaceChildren(toolbar, kpis, chartsGrid, grid, poPanel);
 }
 
 function createEditButton(onClick) {

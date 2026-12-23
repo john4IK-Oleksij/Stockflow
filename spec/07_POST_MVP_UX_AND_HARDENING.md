@@ -23,6 +23,7 @@ Capture all production UX, security, and operational standards introduced during
   - **Brevo 15-Min Email Invites + PDF:** `POST /api/v1/organizations/invites/` creates a 15-minute one-time `OrganizationInvite` and sends a bilingual (`PL + UK`) HTML email with a generated PDF onboarding sheet via Brevo HTTP API (`BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`). Employees activate via `/?invite=<token>` (`POST /api/v1/organizations/invites/accept/`), setting their own password (with eye icon on all password fields).
   - Contextual debounced (`300ms`) search on 5 tabs (`Products`, `Warehouses`, `Orders`, `Suppliers`, `Team`), hidden on non-searchable tabs.
   - Centered 3D origami folding-square preloader (`~1/5 vh`) shown immediately on tab switches to prevent stale-view lag.
+  - Zero-dependency colorful SVG charts on `Panel`: Stock Flow (`IN` vs `OUT` grouped bar chart) and Stock Structure (warehouse valuation donut chart with percentages).
 
 ---
 
