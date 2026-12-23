@@ -52,6 +52,8 @@ const I18N = {
     lowStockTitle: "Uwaga: niskie stany",
     recentOrdersTitle: "Ostatnie zamówienia zakupu",
     valuationByWhTitle: "Wartość wg magazynu",
+    stockReportTitle: "Raport stanów magazynowych (HTML)",
+    topMovingTitle: "Najczęściej wydawane (30 dni)",
     movementType: "Typ operacji",
     product: "Produkt",
     warehouse: "Magazyn",
@@ -161,6 +163,8 @@ const I18N = {
     lowStockTitle: "Увага: низькі залишки",
     recentOrdersTitle: "Останні закупівлі",
     valuationByWhTitle: "Оцінка по складах",
+    stockReportTitle: "Звіт по залишках на складах (HTML)",
+    topMovingTitle: "Найбільше списань (30 днів)",
     movementType: "Тип операції",
     product: "Товар",
     warehouse: "Склад",
@@ -491,6 +495,34 @@ async function openMovementModal() {
   els.mvModal.showModal();
 }
 
+async function downloadCsvExport() {
+  try {
+    let job = await apiFetch("/analytics/exports/", {
+      method: "POST",
+      body: JSON.stringify({ format: "csv" }),
+    });
+    if (job.status !== "COMPLETED") {
+      job = await apiFetch(`/analytics/exports/${job.id}/`);
+    }
+    if (job.file_content) {
+      const blob = new Blob(["\uFEFF" + job.file_content], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = job.file_name || "stockflow_export.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`${t("exportReady")}: ${a.download}`);
+    } else {
+      showToast(`${t("exportReady")}: ${job.status}`);
+    }
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
 async function renderDashboard() {
   const [summary, lowStock, valuation, orders] = await Promise.all([
     apiFetch("/analytics/summary/"),
@@ -507,17 +539,7 @@ async function renderDashboard() {
 
   const expBtn = el("button", "btn", t("exportCsv"));
   expBtn.type = "button";
-  expBtn.addEventListener("click", async () => {
-    try {
-      const job = await apiFetch("/analytics/exports/", {
-        method: "POST",
-        body: JSON.stringify({ format: "csv" }),
-      });
-      showToast(`${t("exportReady")}: ${job.file_name || job.status}`);
-    } catch (e) {
-      showToast(e.message);
-    }
-  });
+  expBtn.addEventListener("click", () => downloadCsvExport());
   grp.append(mvBtn, expBtn);
   toolbar.appendChild(grp);
 
@@ -876,25 +898,57 @@ async function renderMovements() {
 }
 
 async function renderAnalytics() {
-  const [top, val] = await Promise.all([
+  const [top, val, bals] = await Promise.all([
     apiFetch("/analytics/top-moving/?days=30"),
     apiFetch("/analytics/valuation-by-warehouse/"),
+    apiFetch("/warehouses/balances/?page_size=100"),
   ]);
+  const toolbar = el("div", "toolbar");
+  const expBtn = el("button", "btn btn--primary", t("exportCsv"));
+  expBtn.type = "button";
+  expBtn.addEventListener("click", () => downloadCsvExport());
+  toolbar.appendChild(expBtn);
+
+  const pReport = el("section", "panel");
+  const hReport = el("div", "panel__header");
+  hReport.appendChild(el("h2", "panel__title", t("stockReportTitle")));
+  pReport.append(
+    hReport,
+    buildTable(
+      [t("warehouse"), t("sku"), t("product"), t("unit"), t("stock"), t("minLevel")],
+      (bals.results || []).map((b) => [
+        `${b.warehouse_code} — ${b.warehouse_name}`,
+        b.product_sku,
+        b.product_name,
+        b.product_unit,
+        b.quantity,
+        b.min_stock_level,
+      ]),
+    ),
+  );
+
   const p1 = el("section", "panel");
-  p1.appendChild(
+  const h1 = el("div", "panel__header");
+  h1.appendChild(el("h2", "panel__title", t("topMovingTitle")));
+  p1.append(
+    h1,
     buildTable(
       [t("sku"), t("name"), "OUT (30d)"],
       top.map((r) => [r.sku, r.name, `${r.total_out} ${r.unit}`]),
     ),
   );
+
   const p2 = el("section", "panel");
-  p2.appendChild(
+  const h2 = el("div", "panel__header");
+  h2.appendChild(el("h2", "panel__title", t("valuationByWhTitle")));
+  p2.append(
+    h2,
     buildTable(
       [t("code"), t("name"), t("kpiUnits"), t("kpiValuation")],
       val.map((v) => [v.code, v.name, v.total_units, `${v.total_valuation} ${v.currency}`]),
     ),
   );
-  els.viewContainer.replaceChildren(p1, p2);
+  els.viewContainer.replaceChildren(toolbar, pReport, p1, p2);
 }
 
 async function renderTeam() {
