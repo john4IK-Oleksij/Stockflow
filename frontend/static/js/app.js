@@ -102,6 +102,11 @@ const I18N = {
       Warehouse: "Magazyn",
       Supplier: "Dostawca",
     },
+    roles: {
+      OWNER: "Właściciel",
+      MANAGER: "Menedżer",
+      VIEWER: "Obserwator",
+    },
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -201,6 +206,11 @@ const I18N = {
       Product: "Товар",
       Warehouse: "Склад",
       Supplier: "Постачальник",
+    },
+    roles: {
+      OWNER: "Власник",
+      MANAGER: "Менеджер",
+      VIEWER: "Спостерігач",
     },
   },
 };
@@ -342,6 +352,11 @@ function el(tag, className, text) {
     node.textContent = String(text);
   }
   return node;
+}
+
+function roleLabel(role) {
+  const dict = I18N[state.lang] || I18N.pl;
+  return (dict.roles && dict.roles[role]) || role;
 }
 
 function statusBadge(status) {
@@ -837,7 +852,7 @@ async function renderTeam() {
       members.map((m) => [
         m.email,
         m.full_name || "—",
-        statusBadge(m.role),
+        statusBadge(roleLabel(m.role)),
         m.is_active ? "ACTIVE" : "INACTIVE",
       ]),
     ),
@@ -1018,7 +1033,7 @@ async function initSession() {
   state.memberships = me.memberships || [];
   els.orgSelect.replaceChildren();
   for (const m of state.memberships) {
-    const opt = el("option", "", `${m.organization_name} (${m.role})`);
+    const opt = el("option", "", `${m.organization_name} (${roleLabel(m.role)})`);
     opt.value = m.organization_id;
     els.orgSelect.appendChild(opt);
   }
@@ -1231,9 +1246,9 @@ function openMemberModal() {
         label: t("role"),
         type: "select",
         options: [
-          { value: "MANAGER", label: "MANAGER" },
-          { value: "VIEWER", label: "VIEWER" },
-          { value: "OWNER", label: "OWNER" },
+          { value: "MANAGER", label: roleLabel("MANAGER") },
+          { value: "VIEWER", label: roleLabel("VIEWER") },
+          { value: "OWNER", label: roleLabel("OWNER") },
         ],
       },
     ],
