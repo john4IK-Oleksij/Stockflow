@@ -4,6 +4,8 @@ from django.urls import path
 
 from apps.organizations.views import (
     CurrentOrganizationView,
+    OrganizationInviteAcceptView,
+    OrganizationInviteCreateView,
     OrganizationListCreateView,
     OrganizationMemberDetailView,
     OrganizationMemberListCreateView,
@@ -21,5 +23,15 @@ urlpatterns = [
         "members/<uuid:member_id>/",
         OrganizationMemberDetailView.as_view(),
         name="organization-member-detail",
+    ),
+    path(
+        "invites/",
+        OrganizationInviteCreateView.as_view(),
+        name="organization-invite-create",
+    ),
+    path(
+        "invites/accept/",
+        OrganizationInviteAcceptView.as_view(),
+        name="organization-invite-accept",
     ),
 ]

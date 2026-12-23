@@ -59,3 +59,35 @@ class Membership(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.user} -> {self.organization.slug} [{self.role}]"
+
+
+class OrganizationInvite(BaseModel):
+    """Short-lived (15 min) one-time email invitation to join an Organization."""
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="invites",
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="sent_invites",
+    )
+    email = models.EmailField(db_index=True)
+    full_name = models.CharField(max_length=150, blank=True)
+    role = models.CharField(
+        max_length=16,
+        choices=Membership.Role.choices,
+        default=Membership.Role.MANAGER,
+    )
+    token = models.CharField(max_length=96, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Invite {self.email} -> {self.organization.slug} [{self.role}]"

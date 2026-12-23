@@ -84,3 +84,23 @@ class MembershipUpdateSerializer(serializers.Serializer[dict[str, Any]]):
         if "role" not in attrs and "is_active" not in attrs:
             raise serializers.ValidationError("Provide at least one of 'role' or 'is_active'.")
         return attrs
+
+
+class InviteCreateSerializer(serializers.Serializer[dict[str, Any]]):
+    """Input serializer for sending a 15-minute email invite to a new employee."""
+
+    email = serializers.EmailField(required=True)
+    full_name = serializers.CharField(required=False, allow_blank=True, max_length=150, default="")
+    role = serializers.ChoiceField(choices=Membership.Role.choices, required=True)
+
+
+class InviteAcceptSerializer(serializers.Serializer[dict[str, Any]]):
+    """Input serializer for accepting a 15-minute invite and setting a password."""
+
+    token = serializers.CharField(required=True, max_length=96)
+    password = serializers.CharField(write_only=True, required=True, min_length=8, max_length=128)
+    full_name = serializers.CharField(required=False, allow_blank=True, max_length=150, default="")
+
+    def validate_password(self, value: str) -> str:
+        validate_password(value)
+        return value

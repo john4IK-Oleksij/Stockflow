@@ -20,6 +20,7 @@ Capture all production UX, security, and operational standards introduced during
   - Pen edit icon (`PATCH`) for `OWNER` and `MANAGER` on Products, Warehouses, Suppliers.
   - Trash delete icon (`DELETE` with custom modal confirmation, zero native `confirm()`) and Team role-change/deactivation controls visible strictly to `OWNER`.
   - `OWNER` can directly provision new employees (`email`, `full_name`, temporary `password`, `role`) in `Zespół`; deactivated members disappear immediately from the active list; all users can change their password in `Ustawienia` (`POST /api/v1/auth/change-password/`).
+  - **Brevo 15-Min Email Invites + PDF:** `POST /api/v1/organizations/invites/` creates a 15-minute one-time `OrganizationInvite` and sends a bilingual (`PL + UK`) HTML email with a generated PDF onboarding sheet via Brevo HTTP API (`BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`). Employees activate via `/?invite=<token>` (`POST /api/v1/organizations/invites/accept/`), setting their own password (with eye icon on all password fields).
   - Contextual debounced (`300ms`) search on 5 tabs (`Products`, `Warehouses`, `Orders`, `Suppliers`, `Team`), hidden on non-searchable tabs.
   - Centered 3D origami folding-square preloader (`~1/5 vh`) shown immediately on tab switches to prevent stale-view lag.
 
