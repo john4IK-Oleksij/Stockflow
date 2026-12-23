@@ -85,6 +85,23 @@ const I18N = {
     sessionExpired: "Sesja wygasła — zaloguj się ponownie.",
     onlyAvailablePrefix: "Dostępne na magazynie tylko:",
     noStockInWh: "Brak towarów na wybranym magazynie.",
+    auditActions: {
+      PO_APPROVED: "Zamówienie zatwierdzone",
+      PO_ORDERED: "Zamówienie wysłane",
+      PO_RECEIVED: "Przyjęto na magazyn",
+      PO_CANCELLED: "Zamówienie anulowane",
+      STOCK_ADJUSTED: "Korekta stanu",
+      PRODUCT_UPDATED: "Edycja produktu",
+      WAREHOUSE_UPDATED: "Edycja magazynu",
+      SUPPLIER_UPDATED: "Edycja dostawcy",
+    },
+    auditEntities: {
+      PurchaseOrder: "Zamówienie zakupu",
+      StockBalance: "Stan magazynowy",
+      Product: "Produkt",
+      Warehouse: "Magazyn",
+      Supplier: "Dostawca",
+    },
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -168,6 +185,23 @@ const I18N = {
     sessionExpired: "Сесія завершилася — увійдіть повторно.",
     onlyAvailablePrefix: "В наявності на складі лише:",
     noStockInWh: "На обраному складі немає товарів у наявності.",
+    auditActions: {
+      PO_APPROVED: "Замовлення затверджено",
+      PO_ORDERED: "Замовлення відправлено",
+      PO_RECEIVED: "Прийнято на склад",
+      PO_CANCELLED: "Замовлення скасовано",
+      STOCK_ADJUSTED: "Коригування залишку",
+      PRODUCT_UPDATED: "Редагування товару",
+      WAREHOUSE_UPDATED: "Редагування складу",
+      SUPPLIER_UPDATED: "Редагування постачальника",
+    },
+    auditEntities: {
+      PurchaseOrder: "Замовлення закупівлі",
+      StockBalance: "Залишок на складі",
+      Product: "Товар",
+      Warehouse: "Склад",
+      Supplier: "Постачальник",
+    },
   },
 };
 
@@ -802,14 +836,15 @@ async function renderTeam() {
 
 async function renderAudit() {
   const data = await apiFetch("/audit/logs/");
+  const dict = I18N[state.lang] || I18N.pl;
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
       [t("date"), t("action"), t("entity"), t("actor")],
       (data.results || []).map((a) => [
         a.created_at.slice(0, 16).replace("T", " "),
-        statusBadge(a.action),
-        a.entity_type,
+        statusBadge((dict.auditActions && dict.auditActions[a.action]) || a.action),
+        (dict.auditEntities && dict.auditEntities[a.entity_type]) || a.entity_type,
         a.actor_email || "system",
       ]),
     ),
@@ -865,17 +900,38 @@ const VIEW_RENDERERS = {
   settings: ["navSettings", renderSettings],
 };
 
+function createLoader() {
+  const wrap = el("div", "loader-wrap");
+  wrap.setAttribute("role", "status");
+  wrap.setAttribute("aria-label", "Loading");
+  const container = el("div", "loader-square");
+  for (const mod of ["one", "two", "three", "four"]) {
+    const outer = el("div", `loader-square__outer loader-square__outer--${mod}`);
+    const inner = el("div", `loader-square__inner loader-square__inner--${mod}`);
+    outer.appendChild(inner);
+    container.appendChild(outer);
+  }
+  wrap.appendChild(container);
+  return wrap;
+}
+
+let activeRenderSeq = 0;
+
 async function renderCurrentView() {
   if (!state.orgId) {
     renderCreateOrgOnboarding();
     return;
   }
+  const seq = ++activeRenderSeq;
   const [titleKey, fn] = VIEW_RENDERERS[state.currentView] || VIEW_RENDERERS.dashboard;
   els.viewTitle.textContent = t(titleKey);
+  els.viewContainer.replaceChildren(createLoader());
   try {
     await fn();
   } catch (err) {
-    showToast(err.message);
+    if (seq === activeRenderSeq) {
+      showToast(err.message);
+    }
   }
 }
 
