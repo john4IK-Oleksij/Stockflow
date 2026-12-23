@@ -113,19 +113,25 @@ def send_invite_email_via_brevo(
     )
     pdf_b64 = base64.b64encode(pdf_bytes).decode("ascii")
 
-    html_content = f"""
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;">
-      <h2 style="color:#109963;margin-top:0;">StockFlow — Zaproszenie / Запрошення</h2>
-      <p><strong>[PL]</strong> Zostałeś zaproszony do firmy <strong>{organization_name}</strong> z rolą <strong>{role}</strong>. Link jest ważny przez <strong>15 minut</strong>.</p>
-      <p><strong>[UK]</strong> Вас запрошено до компанії <strong>{organization_name}</strong> із роллю <strong>{role}</strong>. Посилання дійсне протягом <strong>15 хвилин</strong>.</p>
-      <p style="margin:24px 0;">
-        <a href="{invite_url}" style="background:#109963;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">
-          Aktywuj konto / Активувати акаунт
-        </a>
-      </p>
-      <p style="font-size:12px;color:#64748b;">Jeśli przycisk nie działa, skopiuj link / Якщо кнопка не працює, скопіюйте посилання:<br>{invite_url}</p>
-    </div>
-    """
+    html_content = (
+        '<div style="font-family:Arial,sans-serif;max-width:600px;'
+        'margin:0 auto;padding:24px;color:#0f172a;">'
+        '<h2 style="color:#109963;margin-top:0;">'
+        "StockFlow — Zaproszenie / Запрошення</h2>"
+        f"<p><strong>[PL]</strong> Zostałeś zaproszony do firmy "
+        f"<strong>{organization_name}</strong> z rolą <strong>{role}</strong>. "
+        "Link jest ważny przez <strong>15 minut</strong>.</p>"
+        f"<p><strong>[UK]</strong> Вас запрошено до компанії "
+        f"<strong>{organization_name}</strong> із роллю <strong>{role}</strong>. "
+        "Посилання дійсне протягом <strong>15 хвилин</strong>.</p>"
+        '<p style="margin:24px 0;">'
+        f'<a href="{invite_url}" style="background:#109963;color:#ffffff;'
+        'padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">'
+        "Aktywuj konto / Активувати акаунт</a></p>"
+        '<p style="font-size:12px;color:#64748b;">'
+        "Jeśli przycisk nie działa / Якщо кнопка не працює:<br>"
+        f"{invite_url}</p></div>"
+    )
 
     payload = {
         "sender": {"name": sender_name, "email": sender_email},
