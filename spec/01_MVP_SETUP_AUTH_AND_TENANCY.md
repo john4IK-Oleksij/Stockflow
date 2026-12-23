@@ -121,3 +121,9 @@ class TenantQuerySet(models.QuerySet["T"]):
 - [x] Requests with another user's `X-Organization-ID` return `403`.
 - [x] `GET /healthz/` returns `200 OK`.
 - [x] `ruff check .` passes with 0 issues.
+
+---
+
+## Post-Production Hardening Notes (Verified)
+- **RBAC `DELETE` Restriction:** `IsOrgManagerOrReadOnly` allows `OWNER` and `MANAGER` on `POST`/`PATCH`/`PUT`, but restricts `DELETE` on tenant catalog/warehouse/supplier resources strictly to `OWNER` (`403 Forbidden` for `MANAGER`).
+- **Silent JWT Refresh:** Frontend client stores `refresh` token in `sessionStorage` and automatically refreshes expired 15-minute `access` tokens via `POST /api/v1/auth/token/refresh/` (with rotation) on `401`, seamlessly retrying the failed request.

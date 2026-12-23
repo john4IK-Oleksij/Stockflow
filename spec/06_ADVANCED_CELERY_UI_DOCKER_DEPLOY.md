@@ -60,3 +60,10 @@ Built strictly **after** the backend API is 100% tested:
    - [ ] `docker compose up --build` starts all 5 services cleanly.
    - [ ] `/healthz/` returns `{"status": "ok", "database": "ok", "redis": "ok"}`.
    - [ ] `/api/docs/` Swagger UI works on production URL.
+
+---
+
+## Post-Production Deployment Fixes (Verified on Railway)
+- **Non-Root Container `PATH`:** `Dockerfile` sets `PATH="/app/.venv/bin:$PATH"` and invokes `python`/`gunicorn` directly (never `uv run` at runtime, avoiding `/nonexistent/.cache/uv: Permission denied` under non-root `appuser`).
+- **Dynamic Railway `$PORT` & Staticfiles:** `Dockerfile` `CMD` executes `python manage.py migrate --noinput && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 3`, eliminating `502 Bad Gateway` port mismatches and missing `/app/staticfiles/` warnings.
+- **Usage Documentation:** `README.md` and `README_UA.md` include Quick Start onboarding flow, RBAC matrix, and key URLs.

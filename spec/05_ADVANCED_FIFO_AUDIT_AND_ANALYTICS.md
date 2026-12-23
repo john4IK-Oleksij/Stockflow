@@ -66,3 +66,9 @@ All endpoints use PostgreSQL-level aggregations (`Sum`, `F`, `Coalesce`, `Subque
 - [x] FIFO test: Receive 10 units @ 100 UAH, then 10 units @ 150 UAH; write off 12 units -> COGS = `10*100 + 2*150 = 1300 UAH`, remaining batch has 8 units @ 150 UAH.
 - [x] `AuditLog` records every PO state transition and manual stock adjustment.
 - [x] Analytics endpoints execute in <= 3 SQL queries each and respect tenant isolation.
+
+---
+
+## Post-Production Hardening Notes (Verified)
+- **Catalog/Warehouse/Supplier Edit Auditing:** `PATCH` updates on `Product`, `Warehouse`, and `Supplier` record `PRODUCT_UPDATED`, `WAREHOUSE_UPDATED`, and `SUPPLIER_UPDATED` events (with `before_state`/`after_state`) in `AuditLog`.
+- **Localized Audit & HTML/CSV Analytics Report:** `AuditLog` actions/entities are localized in PL/UK. Analytics displays the full stock balance report as an HTML table alongside one-click UTF-8 BOM `.csv` file download.

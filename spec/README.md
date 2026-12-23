@@ -18,3 +18,4 @@
 | [04_MVP_PROCUREMENT_AND_TESTS.md](04_MVP_PROCUREMENT_AND_TESTS.md) | MVP (Phases 6–7) | `Supplier`, `PurchaseOrder` state machine, OpenAPI/Swagger, `pytest-django` test suite |
 | [05_ADVANCED_FIFO_AUDIT_AND_ANALYTICS.md](05_ADVANCED_FIFO_AUDIT_AND_ANALYTICS.md) | Advanced (Phases 8–10) | `StockBatch` (FIFO & COGS), `AuditLog`, PostgreSQL Analytics & KPIs |
 | [06_ADVANCED_CELERY_UI_DOCKER_DEPLOY.md](06_ADVANCED_CELERY_UI_DOCKER_DEPLOY.md) | Advanced (Phases 11–14) | Celery + Redis exports/alerts, Lightweight BEM UI, Docker, Railway deployment |
+| [07_POST_MVP_UX_AND_HARDENING.md](07_POST_MVP_UX_AND_HARDENING.md) | Post-MVP Hardening | Self-service SaaS cabinet (PL/UK, Light/Dark), RBAC UI guards, Origami preloader, Fullscreen error page, Clean Tech-Admin `/admin/` |
