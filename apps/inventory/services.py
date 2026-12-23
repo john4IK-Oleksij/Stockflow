@@ -176,6 +176,9 @@ class InventoryService:
             unit_cost=cost,
             received_at=movement.created_at,
         )
+        if product.default_cost_price != cost:
+            product.default_cost_price = cost
+            product.save(update_fields=["default_cost_price", "updated_at"])
         return movement
 
     @staticmethod

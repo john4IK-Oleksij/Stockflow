@@ -208,6 +208,8 @@ const els = {
   mvWarehouse: document.getElementById("mv-warehouse"),
   mvTargetGroup: document.getElementById("mv-target-group"),
   mvTargetWarehouse: document.getElementById("mv-target-warehouse"),
+  mvCostGroup: document.getElementById("mv-cost-group"),
+  mvCost: document.getElementById("mv-cost"),
   closeMvModal: document.getElementById("close-mv-modal"),
   toast: document.getElementById("toast"),
 };
@@ -387,6 +389,16 @@ async function openMovementModal() {
     o2.value = w.id;
     els.mvTargetWarehouse.appendChild(o2);
   }
+  const syncMvCost = () => {
+    const prod = state.products.find((p) => p.id === els.mvProduct.value);
+    if (els.mvCost) {
+      els.mvCost.value = prod && prod.default_cost_price ? prod.default_cost_price : "0.00";
+    }
+  };
+  if (els.mvCostGroup) {
+    els.mvCostGroup.hidden = els.mvType.value !== "IN";
+  }
+  syncMvCost();
   els.mvModal.showModal();
 }
 
@@ -1268,6 +1280,16 @@ for (const btn of document.querySelectorAll(".sidebar__link")) {
 
 els.mvType.addEventListener("change", () => {
   els.mvTargetGroup.hidden = els.mvType.value !== "TRANSFER";
+  if (els.mvCostGroup) {
+    els.mvCostGroup.hidden = els.mvType.value !== "IN";
+  }
+});
+
+els.mvProduct.addEventListener("change", () => {
+  const prod = state.products.find((p) => p.id === els.mvProduct.value);
+  if (els.mvCost) {
+    els.mvCost.value = prod && prod.default_cost_price ? prod.default_cost_price : "0.00";
+  }
 });
 
 els.closeMvModal.addEventListener("click", () => els.mvModal.close());
@@ -1282,6 +1304,9 @@ els.mvForm.addEventListener("submit", async (e) => {
   };
   if (mType === "IN") {
     payload.target_warehouse = els.mvWarehouse.value;
+    if (els.mvCost && els.mvCost.value !== "") {
+      payload.unit_cost = els.mvCost.value;
+    }
   } else if (mType === "OUT") {
     payload.source_warehouse = els.mvWarehouse.value;
   } else {
