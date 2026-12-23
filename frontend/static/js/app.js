@@ -23,6 +23,11 @@ const I18N = {
     confirmDeleteTitle: "Potwierdź usunięcie",
     deletedOk: "Usunięto pomyślnie",
     changeRole: "Zmień rolę",
+    changePasswordTitle: "Zmiana hasła",
+    currentPassword: "Obecne hasło",
+    newPassword: "Nowe hasło (min. 8 znaków)",
+    passwordChanged: "Hasło zmienione — zaloguj się ponownie.",
+    tempPasswordLabel: "Hasło (dla nowego konta)",
     poApprove: "Zatwierdź",
     poOrder: "Zamów",
     poReceive: "Przyjmij na magazyn",
@@ -134,6 +139,11 @@ const I18N = {
     confirmDeleteTitle: "Підтвердіть видалення",
     deletedOk: "Успішно видалено",
     changeRole: "Змінити роль",
+    changePasswordTitle: "Зміна пароля",
+    currentPassword: "Поточний пароль",
+    newPassword: "Новий пароль (мін. 8 символів)",
+    passwordChanged: "Пароль змінено — увійдіть повторно.",
+    tempPasswordLabel: "Пароль (для нового акаунта)",
     poApprove: "Затвердити",
     poOrder: "Замовити",
     poReceive: "Прийняти на склад",
@@ -1053,37 +1063,90 @@ async function renderAudit() {
 
 async function renderSettings() {
   const org = await apiFetch("/organizations/current/");
+  const nodes = [];
+
   const panel = el("section", "panel");
   panel.appendChild(el("h2", "panel__title", t("orgSettingsTitle")));
   const form = el("form", "form");
   const nameInput = el("input", "form__input");
   nameInput.value = org.name;
+  nameInput.disabled = !isOwner();
   const currInput = el("input", "form__input");
   currInput.value = org.currency;
   currInput.maxLength = 3;
+  currInput.disabled = !isOwner();
 
   const g1 = el("div", "form__group");
   g1.append(el("label", "form__label", t("orgName")), nameInput);
   const g2 = el("div", "form__group");
   g2.append(el("label", "form__label", t("currency")), currInput);
-  const saveBtn = el("button", "btn btn--primary", t("save"));
-  saveBtn.type = "submit";
-  form.append(g1, g2, saveBtn);
+  form.append(g1, g2);
 
-  form.addEventListener("submit", async (e) => {
+  if (isOwner()) {
+    const saveBtn = el("button", "btn btn--primary", t("save"));
+    saveBtn.type = "submit";
+    form.appendChild(saveBtn);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/organizations/current/", {
+          method: "PATCH",
+          body: JSON.stringify({ name: nameInput.value, currency: currInput.value }),
+        });
+        showToast(t("saved"));
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+  panel.appendChild(form);
+  nodes.push(panel);
+
+  // Change password panel for all authenticated users
+  const pwPanel = el("section", "panel");
+  pwPanel.appendChild(el("h2", "panel__title", t("changePasswordTitle")));
+  const pwForm = el("form", "form");
+  const curPw = el("input", "form__input");
+  curPw.type = "password";
+  curPw.required = true;
+  const newPw = el("input", "form__input");
+  newPw.type = "password";
+  newPw.minLength = 8;
+  newPw.required = true;
+
+  const pg1 = el("div", "form__group");
+  pg1.append(el("label", "form__label", t("currentPassword")), curPw);
+  const pg2 = el("div", "form__group");
+  pg2.append(el("label", "form__label", t("newPassword")), newPw);
+  const pwBtn = el("button", "btn btn--primary", t("save"));
+  pwBtn.type = "submit";
+  pwForm.append(pg1, pg2, pwBtn);
+
+  pwForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      await apiFetch("/organizations/current/", {
-        method: "PATCH",
-        body: JSON.stringify({ name: nameInput.value, currency: currInput.value }),
+      await apiFetch("/auth/change-password/", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: curPw.value,
+          new_password: newPw.value,
+        }),
       });
-      showToast(t("saved"));
+      showToast(t("passwordChanged"));
+      sessionStorage.clear();
+      state.accessToken = "";
+      state.refreshToken = "";
+      state.orgId = "";
+      els.appShell.hidden = true;
+      els.authScreen.hidden = false;
     } catch (err) {
       showToast(err.message);
     }
   });
-  panel.appendChild(form);
-  els.viewContainer.replaceChildren(panel);
+  pwPanel.appendChild(pwForm);
+  nodes.push(pwPanel);
+
+  els.viewContainer.replaceChildren(...nodes);
 }
 
 const VIEW_RENDERERS = {
@@ -1413,6 +1476,8 @@ function openMemberModal() {
     t("addMember"),
     [
       { name: "email", label: t("email"), type: "email", required: true },
+      { name: "full_name", label: t("fullName") },
+      { name: "password", label: t("tempPasswordLabel"), type: "password" },
       {
         name: "role",
         label: t("role"),
@@ -1425,9 +1490,12 @@ function openMemberModal() {
       },
     ],
     async (v) => {
+      const payload = { email: v.email.trim(), role: v.role };
+      if (v.full_name && v.full_name.trim()) payload.full_name = v.full_name.trim();
+      if (v.password) payload.password = v.password;
       await apiFetch("/organizations/members/", {
         method: "POST",
-        body: JSON.stringify({ email: v.email.trim(), role: v.role }),
+        body: JSON.stringify(payload),
       });
       showToast(t("saved"));
       await renderCurrentView();

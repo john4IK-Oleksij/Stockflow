@@ -127,3 +127,4 @@ class TenantQuerySet(models.QuerySet["T"]):
 ## Post-Production Hardening Notes (Verified)
 - **RBAC `DELETE` Restriction:** `IsOrgManagerOrReadOnly` allows `OWNER` and `MANAGER` on `POST`/`PATCH`/`PUT`, but restricts `DELETE` on tenant catalog/warehouse/supplier resources strictly to `OWNER` (`403 Forbidden` for `MANAGER`).
 - **Silent JWT Refresh:** Frontend client stores `refresh` token in `sessionStorage` and automatically refreshes expired 15-minute `access` tokens via `POST /api/v1/auth/token/refresh/` (with rotation) on `401`, seamlessly retrying the failed request.
+- **Direct Employee Provisioning & Active Members List:** `POST /api/v1/organizations/members/` allows an `OWNER` to provision a brand-new employee (`email`, `full_name`, `password`, `role`) directly into their organization (no SMTP required). `GET /api/v1/organizations/members/` returns only `is_active=True` members by default (pass `?include_inactive=true` for audit history).
