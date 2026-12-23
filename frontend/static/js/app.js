@@ -19,6 +19,9 @@ const I18N = {
     addOrder: "Nowe zamówienie zakupu",
     addMember: "Dodaj członka zespołu",
     editItem: "Edytuj",
+    poApprove: "Zatwierdź",
+    poOrder: "Zamów",
+    poReceive: "Przyjmij na magazyn",
     address: "Adres",
     phone: "Telefon",
     costPrice: "Cena zakupu",
@@ -97,6 +100,9 @@ const I18N = {
     addOrder: "Нове замовлення постачальнику",
     addMember: "Додати учасника команди",
     editItem: "Редагувати",
+    poApprove: "Затвердити",
+    poOrder: "Замовити",
+    poReceive: "Прийняти на склад",
     address: "Адреса",
     phone: "Телефон",
     costPrice: "Ціна закупівлі",
@@ -618,11 +624,11 @@ async function renderOrders() {
       (data.results || []).map((o) => {
         const next =
           o.status === "DRAFT"
-            ? { label: "Approve", path: "approve" }
+            ? { label: t("poApprove"), path: "approve" }
             : o.status === "APPROVED"
-              ? { label: "Order", path: "order" }
+              ? { label: t("poOrder"), path: "order" }
               : o.status === "ORDERED"
-                ? { label: "Receive", path: "receive" }
+                ? { label: t("poReceive"), path: "receive" }
                 : null;
         let actionNode = "—";
         if (next) {
