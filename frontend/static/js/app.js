@@ -108,6 +108,7 @@ const I18N = {
     sessionExpired: "Sesja wygasła — zaloguj się ponownie.",
     onlyAvailablePrefix: "Dostępne na magazynie tylko:",
     noStockInWh: "Brak towarów na wybranym magazynie.",
+    chartAll: "Ogólne",
     auditActions: {
       PO_APPROVED: "Zamówienie zatwierdzone",
       PO_ORDERED: "Zamówienie wysłane",
@@ -235,6 +236,7 @@ const I18N = {
     needMovementPrereqs: "Спочатку додайте склад і товар.",
     sessionExpired: "Сесія завершилася — увійдіть повторно.",
     onlyAvailablePrefix: "В наявності на складі лише:",
+    chartAll: "Загальна",
     noStockInWh: "На обраному складі немає товарів у наявності.",
     auditActions: {
       PO_APPROVED: "Замовлення затверджено",
@@ -623,15 +625,41 @@ async function downloadCsvExport() {
   }
 }
 
-const CHART_COLORS = ["#2563eb", "#7c3aed", "#0f766e", "#d97706", "#0284c7"];
+const CHART_COLORS = [
+  "#2563eb",
+  "#7c3aed",
+  "#0f766e",
+  "#d97706",
+  "#0284c7",
+  "#4f46e5",
+  "#ea580c",
+  "#0891b2",
+  "#c026d3",
+  "#65a30d",
+];
+
+const warehouseColorMap = new Map();
+
+function syncWarehouseColors(items) {
+  if (!Array.isArray(items)) return;
+  const codes = items
+    .map((item) => String(item.code || item.warehouse_code || item.name || ""))
+    .filter(Boolean)
+    .sort();
+  for (const code of codes) {
+    if (!warehouseColorMap.has(code)) {
+      warehouseColorMap.set(code, warehouseColorMap.size % CHART_COLORS.length);
+    }
+  }
+}
 
 function warehouseColorIndex(key) {
   const s = String(key || "");
-  let hash = 0;
-  for (let i = 0; i < s.length; i += 1) {
-    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  if (!s) return 0;
+  if (!warehouseColorMap.has(s)) {
+    warehouseColorMap.set(s, warehouseColorMap.size % CHART_COLORS.length);
   }
-  return hash % CHART_COLORS.length;
+  return warehouseColorMap.get(s);
 }
 
 function renderWarehouseTag(code, name, address) {
@@ -649,6 +677,7 @@ function renderWarehouseTag(code, name, address) {
 }
 
 function buildDonutChart(valuation, totalStr, currency, onSelectWarehouse) {
+  syncWarehouseColors(valuation);
   const wrap = el("div", "chart-donut");
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
@@ -753,6 +782,17 @@ function buildMovementsBarChart(movements, valuation, onFilterChange) {
   const wrap = el("div", "chart-bars");
   const leg = el("div", "chart-bars__legend");
 
+  const btnAll = el(
+    "button",
+    `chart-bars__filter-btn${state.chartMoveType === "ALL" ? " chart-bars__filter-btn--active" : ""}`,
+  );
+  btnAll.type = "button";
+  btnAll.append(el("span", "chart-legend__dot chart-legend__dot--all"), el("span", "", t("chartAll")));
+  btnAll.addEventListener("click", () => {
+    state.chartMoveType = "ALL";
+    if (onFilterChange) onFilterChange();
+  });
+
   const btnIn = el(
     "button",
     `chart-bars__filter-btn${state.chartMoveType === "IN" ? " chart-bars__filter-btn--active" : ""}${state.chartMoveType === "OUT" ? " chart-bars__filter-btn--dim" : ""}`,
@@ -775,7 +815,7 @@ function buildMovementsBarChart(movements, valuation, onFilterChange) {
     if (onFilterChange) onFilterChange();
   });
 
-  leg.append(btnIn, btnOut);
+  leg.append(btnAll, btnIn, btnOut);
 
   if (state.chartWarehouseId && Array.isArray(valuation)) {
     const activeWh = valuation.find((v) => v.warehouse_id === state.chartWarehouseId);
@@ -1114,6 +1154,7 @@ async function renderWarehouses() {
   }
 
   const whList = whs.results || [];
+  syncWarehouseColors(whList);
   const whByCode = new Map(whList.map((w) => [w.code, w]));
 
   const p1 = el("section", "panel");
@@ -1313,8 +1354,11 @@ async function renderAnalytics() {
   });
 
   tabs.append(tableBtn, chartBtn);
-  grp.append(expBtn, tabs);
+  grp.append(tabs);
   toolbar.appendChild(grp);
+
+  const footer = el("div", "analytics-footer");
+  footer.appendChild(expBtn);
 
   if (state.analyticsMode === "charts") {
     const chartsGrid = buildInteractiveChartsGrid(
@@ -1323,10 +1367,11 @@ async function renderAnalytics() {
       summary.total_valuation,
       summary.currency,
     );
-    els.viewContainer.replaceChildren(toolbar, chartsGrid);
+    els.viewContainer.replaceChildren(toolbar, chartsGrid, footer);
     return;
   }
 
+  syncWarehouseColors(val);
   const pReport = el("section", "panel");
   const hReport = el("div", "panel__header");
   hReport.appendChild(el("h2", "panel__title", t("stockReportTitle")));
@@ -1335,7 +1380,7 @@ async function renderAnalytics() {
     buildTable(
       [t("warehouse"), t("sku"), t("product"), t("unit"), t("stock"), t("minLevel")],
       (bals.results || []).map((b) => [
-        `${b.warehouse_code} — ${b.warehouse_name}`,
+        renderWarehouseTag(b.warehouse_code, b.warehouse_name, ""),
         b.product_sku,
         b.product_name,
         b.product_unit,
@@ -1363,10 +1408,15 @@ async function renderAnalytics() {
     h2,
     buildTable(
       [t("code"), t("name"), t("kpiUnits"), t("kpiValuation")],
-      val.map((v) => [v.code, v.name, v.total_units, `${v.total_valuation} ${v.currency}`]),
+      val.map((v) => [
+        renderWarehouseTag(v.code, "", ""),
+        v.name,
+        v.total_units,
+        `${v.total_valuation} ${v.currency}`,
+      ]),
     ),
   );
-  els.viewContainer.replaceChildren(toolbar, pReport, p1, p2);
+  els.viewContainer.replaceChildren(toolbar, pReport, p1, p2, footer);
 }
 
 async function renderTeam() {
