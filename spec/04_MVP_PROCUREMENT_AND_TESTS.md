@@ -99,3 +99,9 @@ Create structured tests in `tests/`:
 - [x] All MVP tests pass via `pytest` with 0 failures.
 - [x] Swagger UI renders cleanly at `/api/docs/` with 0 `drf-spectacular` schema warnings.
 - [x] `ruff check .` passes with 0 errors.
+
+---
+
+## Post-Production Hardening Notes (Verified)
+- **Last Purchase Price Auto-Fill:** `ProcurementService.receive_order()` persists `item.unit_cost` back to `Product.default_cost_price`, and the PO creation modal auto-fills `unit_cost` whenever a product is selected.
+- **Localized PO Actions:** UI action buttons are localized in PL (`Zatwierdź`, `Zamów`, `Przyjmij na magazyn`) and UK (`Затвердити`, `Замовити`, `Прийняти на склад`).

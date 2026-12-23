@@ -95,3 +95,9 @@ All stock mutations MUST go through `InventoryService`:
 - [x] Sending the same `POST /api/v1/inventory/movements/` twice with the same `Idempotency-Key` increments stock only **once** and returns `Idempotent-Replayed: true` on the second call.
 - [x] Reusing an `Idempotency-Key` with a different `quantity` returns `422`.
 - [x] `StockMovement` cannot be updated or deleted via API (`405 Method Not Allowed`).
+
+---
+
+## Post-Production Hardening Notes (Verified)
+- **Manual `IN` Unit Cost Persistence:** `InventoryService.receive_stock()` updates `Product.default_cost_price` to the latest received `unit_cost`, and the UI `IN` modal auto-fills `unit_cost` from `product.default_cost_price`.
+- **In-Stock Guard for `OUT` / `TRANSFER`:** The UI movement modal filters the product selector to in-stock items (`quantity > 0`) for the chosen warehouse and displays an immediate localized warning if requested `quantity > available` (complementing server-side `409 Conflict`).
