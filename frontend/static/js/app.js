@@ -911,7 +911,9 @@ function createLoader() {
     outer.appendChild(inner);
     container.appendChild(outer);
   }
-  wrap.appendChild(container);
+  const scaleWrap = el("div", "loader-scale");
+  scaleWrap.appendChild(container);
+  wrap.appendChild(scaleWrap);
   return wrap;
 }
 
