@@ -271,6 +271,8 @@ const state = {
   memberships: [],
   currentView: "dashboard",
   analyticsMode: "table",
+  chartWarehouseId: "",
+  chartMoveType: "ALL",
   search: "",
   products: [],
   warehouses: [],
@@ -623,7 +625,30 @@ async function downloadCsvExport() {
 
 const CHART_COLORS = ["#2563eb", "#7c3aed", "#0f766e", "#d97706", "#0284c7"];
 
-function buildDonutChart(valuation, totalStr, currency) {
+function warehouseColorIndex(key) {
+  const s = String(key || "");
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return hash % CHART_COLORS.length;
+}
+
+function renderWarehouseTag(code, name, address) {
+  const idx = warehouseColorIndex(code || name);
+  const hasTip = Boolean(address && String(address).trim());
+  const tag = el("span", `wh-tag wh-tag--${idx}${hasTip ? " wh-tag--has-tip" : ""}`);
+  tag.append(
+    el("span", `chart-legend__dot chart-legend__dot--${idx}`),
+    el("span", "", name ? `${code} — ${name}` : code),
+  );
+  if (hasTip) {
+    tag.title = `${t("address")}: ${address}`;
+  }
+  return tag;
+}
+
+function buildDonutChart(valuation, totalStr, currency, onSelectWarehouse) {
   const wrap = el("div", "chart-donut");
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
@@ -645,9 +670,13 @@ function buildDonutChart(valuation, totalStr, currency) {
 
   let offset = 0;
   const legend = el("div", "chart-legend");
-  valuation.forEach((v, idx) => {
+  valuation.forEach((v) => {
+    const colorIdx = warehouseColorIndex(v.code || v.name);
     const val = Number(v.total_valuation) || 0;
     const pct = total > 0 ? (val / total) * 100 : 0;
+    const isSelected = state.chartWarehouseId === v.warehouse_id;
+    const isDim = Boolean(state.chartWarehouseId) && !isSelected;
+
     if (val > 0) {
       const seg = document.createElementNS(svgNS, "circle");
       const dash = (pct / 100) * circ;
@@ -655,22 +684,34 @@ function buildDonutChart(valuation, totalStr, currency) {
       seg.setAttribute("cy", "60");
       seg.setAttribute("r", String(r));
       seg.setAttribute("fill", "none");
-      seg.setAttribute("stroke", CHART_COLORS[idx % CHART_COLORS.length]);
-      seg.setAttribute("stroke-width", "16");
+      seg.setAttribute("stroke", CHART_COLORS[colorIdx]);
+      seg.setAttribute("stroke-width", isSelected ? "19" : "16");
       seg.setAttribute("stroke-dasharray", `${dash} ${circ - dash}`);
       seg.setAttribute("stroke-dashoffset", String(-offset));
       seg.setAttribute("transform", "rotate(-90 60 60)");
+      if (isDim) seg.setAttribute("opacity", "0.35");
+      if (onSelectWarehouse) {
+        seg.setAttribute("cursor", "pointer");
+        seg.addEventListener("click", () => onSelectWarehouse(v.warehouse_id));
+      }
       svg.appendChild(seg);
       offset += dash;
     }
 
-    const row = el("div", "chart-legend__item");
-    const left = el("div", "chart-legend__left");
+    const row = el(
+      "button",
+      `chart-legend__item${isSelected ? " chart-legend__item--active" : ""}${isDim ? " chart-legend__item--dim" : ""}`,
+    );
+    row.type = "button";
+    const left = el("span", "chart-legend__left");
     left.append(
-      el("span", `chart-legend__dot chart-legend__dot--${idx % 5}`),
+      el("span", `chart-legend__dot chart-legend__dot--${colorIdx}`),
       el("span", "", `${v.code} — ${v.name}`),
     );
     row.append(left, el("strong", "", `${pct.toFixed(1)}%`));
+    if (onSelectWarehouse) {
+      row.addEventListener("click", () => onSelectWarehouse(v.warehouse_id));
+    }
     legend.appendChild(row);
   });
 
@@ -692,9 +733,14 @@ function buildDonutChart(valuation, totalStr, currency) {
   return wrap;
 }
 
-function buildMovementsBarChart(movements) {
+function buildMovementsBarChart(movements, valuation, onFilterChange) {
+  const filtered = movements.filter((m) => {
+    if (state.chartWarehouseId && m.warehouse !== state.chartWarehouseId) return false;
+    return true;
+  });
+
   const byDay = new Map();
-  for (const m of movements) {
+  for (const m of filtered) {
     const day = m.created_at.slice(5, 10);
     if (!byDay.has(day)) byDay.set(day, { inQty: 0, outQty: 0 });
     const entry = byDay.get(day);
@@ -706,11 +752,43 @@ function buildMovementsBarChart(movements) {
 
   const wrap = el("div", "chart-bars");
   const leg = el("div", "chart-bars__legend");
-  const l1 = el("span", "chart-legend__left");
-  l1.append(el("span", "chart-legend__dot chart-legend__dot--in"), el("span", "", t("chartIn")));
-  const l2 = el("span", "chart-legend__left");
-  l2.append(el("span", "chart-legend__dot chart-legend__dot--out"), el("span", "", t("chartOut")));
-  leg.append(l1, l2);
+
+  const btnIn = el(
+    "button",
+    `chart-bars__filter-btn${state.chartMoveType === "IN" ? " chart-bars__filter-btn--active" : ""}${state.chartMoveType === "OUT" ? " chart-bars__filter-btn--dim" : ""}`,
+  );
+  btnIn.type = "button";
+  btnIn.append(el("span", "chart-legend__dot chart-legend__dot--in"), el("span", "", t("chartIn")));
+  btnIn.addEventListener("click", () => {
+    state.chartMoveType = state.chartMoveType === "IN" ? "ALL" : "IN";
+    if (onFilterChange) onFilterChange();
+  });
+
+  const btnOut = el(
+    "button",
+    `chart-bars__filter-btn${state.chartMoveType === "OUT" ? " chart-bars__filter-btn--active" : ""}${state.chartMoveType === "IN" ? " chart-bars__filter-btn--dim" : ""}`,
+  );
+  btnOut.type = "button";
+  btnOut.append(el("span", "chart-legend__dot chart-legend__dot--out"), el("span", "", t("chartOut")));
+  btnOut.addEventListener("click", () => {
+    state.chartMoveType = state.chartMoveType === "OUT" ? "ALL" : "OUT";
+    if (onFilterChange) onFilterChange();
+  });
+
+  leg.append(btnIn, btnOut);
+
+  if (state.chartWarehouseId && Array.isArray(valuation)) {
+    const activeWh = valuation.find((v) => v.warehouse_id === state.chartWarehouseId);
+    if (activeWh) {
+      const chip = el("button", "chart-filter-chip", `${activeWh.code} — ${activeWh.name} ×`);
+      chip.type = "button";
+      chip.addEventListener("click", () => {
+        state.chartWarehouseId = "";
+        if (onFilterChange) onFilterChange();
+      });
+      leg.appendChild(chip);
+    }
+  }
   wrap.appendChild(leg);
 
   if (days.length === 0) {
@@ -718,7 +796,12 @@ function buildMovementsBarChart(movements) {
     return wrap;
   }
 
-  const maxVal = Math.max(1, ...days.flatMap(([, d]) => [d.inQty, d.outQty]));
+  const showIn = state.chartMoveType !== "OUT";
+  const showOut = state.chartMoveType !== "IN";
+  const maxVal = Math.max(
+    1,
+    ...days.flatMap(([, d]) => [showIn ? d.inQty : 0, showOut ? d.outQty : 0]),
+  );
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
   svg.setAttribute("class", "chart-bars__svg");
@@ -730,21 +813,27 @@ function buildMovementsBarChart(movements) {
     const hIn = Math.round((d.inQty / maxVal) * 125);
     const hOut = Math.round((d.outQty / maxVal) * 125);
 
-    const rIn = document.createElementNS(svgNS, "rect");
-    rIn.setAttribute("x", String(xBase));
-    rIn.setAttribute("y", String(140 - hIn));
-    rIn.setAttribute("width", "16");
-    rIn.setAttribute("height", String(Math.max(2, hIn)));
-    rIn.setAttribute("rx", "3");
-    rIn.setAttribute("fill", "#109963");
+    if (showIn) {
+      const rIn = document.createElementNS(svgNS, "rect");
+      rIn.setAttribute("x", String(showOut ? xBase : xBase + 9));
+      rIn.setAttribute("y", String(140 - hIn));
+      rIn.setAttribute("width", "16");
+      rIn.setAttribute("height", String(Math.max(2, hIn)));
+      rIn.setAttribute("rx", "3");
+      rIn.setAttribute("fill", "#109963");
+      svg.appendChild(rIn);
+    }
 
-    const rOut = document.createElementNS(svgNS, "rect");
-    rOut.setAttribute("x", String(xBase + 19));
-    rOut.setAttribute("y", String(140 - hOut));
-    rOut.setAttribute("width", "16");
-    rOut.setAttribute("height", String(Math.max(2, hOut)));
-    rOut.setAttribute("rx", "3");
-    rOut.setAttribute("fill", "#e11d48");
+    if (showOut) {
+      const rOut = document.createElementNS(svgNS, "rect");
+      rOut.setAttribute("x", String(showIn ? xBase + 19 : xBase + 9));
+      rOut.setAttribute("y", String(140 - hOut));
+      rOut.setAttribute("width", "16");
+      rOut.setAttribute("height", String(Math.max(2, hOut)));
+      rOut.setAttribute("rx", "3");
+      rOut.setAttribute("fill", "#e11d48");
+      svg.appendChild(rOut);
+    }
 
     const lbl = document.createElementNS(svgNS, "text");
     lbl.setAttribute("x", String(xBase + 17));
@@ -753,11 +842,41 @@ function buildMovementsBarChart(movements) {
     lbl.setAttribute("class", "chart-bars__label");
     lbl.textContent = day;
 
-    svg.append(rIn, rOut, lbl);
+    svg.appendChild(lbl);
   });
 
   wrap.appendChild(svg);
   return wrap;
+}
+
+function buildInteractiveChartsGrid(movementsList, valuation, totalValuation, currency) {
+  const chartsGrid = el("div", "dashboard-grid");
+
+  function renderCharts() {
+    const flowPanel = el("section", "panel");
+    const flowHeader = el("div", "panel__header");
+    flowHeader.appendChild(el("h2", "panel__title", t("chartFlowTitle")));
+    flowPanel.append(
+      flowHeader,
+      buildMovementsBarChart(movementsList, valuation, renderCharts),
+    );
+
+    const donutPanel = el("section", "panel");
+    const donutHeader = el("div", "panel__header");
+    donutHeader.appendChild(el("h2", "panel__title", t("chartStructureTitle")));
+    donutPanel.append(
+      donutHeader,
+      buildDonutChart(valuation, totalValuation, currency, (whId) => {
+        state.chartWarehouseId = state.chartWarehouseId === whId ? "" : whId;
+        renderCharts();
+      }),
+    );
+
+    chartsGrid.replaceChildren(flowPanel, donutPanel);
+  }
+
+  renderCharts();
+  return chartsGrid;
 }
 
 async function renderDashboard() {
@@ -794,22 +913,12 @@ async function renderDashboard() {
     kpis.appendChild(card);
   }
 
-  const chartsGrid = el("div", "dashboard-grid");
-
-  const flowPanel = el("section", "panel");
-  const flowHeader = el("div", "panel__header");
-  flowHeader.appendChild(el("h2", "panel__title", t("chartFlowTitle")));
-  flowPanel.append(flowHeader, buildMovementsBarChart(movements.results || []));
-
-  const donutPanel = el("section", "panel");
-  const donutHeader = el("div", "panel__header");
-  donutHeader.appendChild(el("h2", "panel__title", t("chartStructureTitle")));
-  donutPanel.append(
-    donutHeader,
-    buildDonutChart(valuation, summary.total_valuation, summary.currency),
+  const chartsGrid = buildInteractiveChartsGrid(
+    movements.results || [],
+    valuation,
+    summary.total_valuation,
+    summary.currency,
   );
-
-  chartsGrid.append(flowPanel, donutPanel);
 
   const grid = el("div", "dashboard-grid");
 
@@ -1004,13 +1113,23 @@ async function renderWarehouses() {
     nodes.push(toolbar);
   }
 
+  const whList = whs.results || [];
+  const whByCode = new Map(whList.map((w) => [w.code, w]));
+
   const p1 = el("section", "panel");
-  const whHeaders = canEdit() ? [t("code"), t("name"), t("status"), t("action")] : [t("code"), t("name"), t("status")];
+  const whHeaders = canEdit()
+    ? [t("code"), t("name"), t("address"), t("status"), t("action")]
+    : [t("code"), t("name"), t("address"), t("status")];
   p1.appendChild(
     buildTable(
       whHeaders,
-      (whs.results || []).map((w) => {
-        const row = [w.code, w.name, w.is_active ? "ACTIVE" : "INACTIVE"];
+      whList.map((w) => {
+        const row = [
+          renderWarehouseTag(w.code, "", w.address),
+          w.name,
+          w.address || "—",
+          w.is_active ? "ACTIVE" : "INACTIVE",
+        ];
         if (canEdit()) {
           const actions = el("div", "toolbar__group");
           actions.appendChild(createEditButton(() => openWarehouseModal(w)));
@@ -1031,13 +1150,16 @@ async function renderWarehouses() {
   p2.appendChild(
     buildTable(
       [t("warehouse"), t("sku"), t("product"), t("stock"), t("minLevel")],
-      (bals.results || []).map((b) => [
-        b.warehouse_code,
-        b.product_sku,
-        b.product_name,
-        `${b.quantity} ${b.product_unit}`,
-        b.min_stock_level,
-      ]),
+      (bals.results || []).map((b) => {
+        const w = whByCode.get(b.warehouse_code);
+        return [
+          renderWarehouseTag(b.warehouse_code, w ? w.name : b.warehouse_name || "", w ? w.address : ""),
+          b.product_sku,
+          b.product_name,
+          `${b.quantity} ${b.product_unit}`,
+          b.min_stock_level,
+        ];
+      }),
     ),
   );
   nodes.push(p1, p2);
@@ -1167,9 +1289,10 @@ async function renderAnalytics() {
   expBtn.type = "button";
   expBtn.addEventListener("click", () => downloadCsvExport());
 
+  const tabs = el("div", "segmented-tabs");
   const tableBtn = el(
     "button",
-    `btn ${state.analyticsMode === "table" ? "btn--primary" : ""}`,
+    `segmented-tabs__btn${state.analyticsMode === "table" ? " segmented-tabs__btn--active" : ""}`,
     t("viewTable"),
   );
   tableBtn.type = "button";
@@ -1180,7 +1303,7 @@ async function renderAnalytics() {
 
   const chartBtn = el(
     "button",
-    `btn ${state.analyticsMode === "charts" ? "btn--primary" : ""}`,
+    `segmented-tabs__btn${state.analyticsMode === "charts" ? " segmented-tabs__btn--active" : ""}`,
     t("viewCharts"),
   );
   chartBtn.type = "button";
@@ -1189,24 +1312,17 @@ async function renderAnalytics() {
     renderCurrentView();
   });
 
-  grp.append(expBtn, tableBtn, chartBtn);
+  tabs.append(tableBtn, chartBtn);
+  grp.append(expBtn, tabs);
   toolbar.appendChild(grp);
 
   if (state.analyticsMode === "charts") {
-    const chartsGrid = el("div", "dashboard-grid");
-    const flowPanel = el("section", "panel");
-    const flowHeader = el("div", "panel__header");
-    flowHeader.appendChild(el("h2", "panel__title", t("chartFlowTitle")));
-    flowPanel.append(flowHeader, buildMovementsBarChart(movements.results || []));
-
-    const donutPanel = el("section", "panel");
-    const donutHeader = el("div", "panel__header");
-    donutHeader.appendChild(el("h2", "panel__title", t("chartStructureTitle")));
-    donutPanel.append(
-      donutHeader,
-      buildDonutChart(val, summary.total_valuation, summary.currency),
+    const chartsGrid = buildInteractiveChartsGrid(
+      movements.results || [],
+      val,
+      summary.total_valuation,
+      summary.currency,
     );
-    chartsGrid.append(flowPanel, donutPanel);
     els.viewContainer.replaceChildren(toolbar, chartsGrid);
     return;
   }
