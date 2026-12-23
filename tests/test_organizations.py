@@ -149,3 +149,37 @@ def test_role_demotion_revokes_target_user_tokens(create_user, org_factory, auth
 
     # Manager's old access token is now revoked (401)
     assert mgr_client.get("/api/v1/organizations/current/").status_code == 401
+
+
+@pytest.mark.django_db
+def test_owner_can_provision_new_employee_and_deactivated_hidden_by_default(
+    create_user,
+    org_factory,
+    auth_client,
+) -> None:
+    owner = create_user(email="prov_owner@test.io")
+    org = org_factory(creator=owner, name="Prov Org", slug="prov-org")
+    owner_client = auth_client(owner, org=org)
+
+    # Provision brand-new employee directly (creates CustomUser + Membership)
+    create_resp = owner_client.post(
+        "/api/v1/organizations/members/",
+        {
+            "email": "new.worker@test.io",
+            "full_name": "New Worker",
+            "password": "WorkerPassword123!",
+            "role": "MANAGER",
+        },
+        format="json",
+    )
+    assert create_resp.status_code == 201
+    member_id = create_resp.data["id"]
+
+    # Default list shows 2 active members
+    assert len(owner_client.get("/api/v1/organizations/members/").data) == 2
+
+    # Deactivate worker -> disappears from default active list
+    assert owner_client.delete(f"/api/v1/organizations/members/{member_id}/").status_code == 204
+    active_list = owner_client.get("/api/v1/organizations/members/").data
+    assert len(active_list) == 1
+    assert active_list[0]["email"] == "prov_owner@test.io"

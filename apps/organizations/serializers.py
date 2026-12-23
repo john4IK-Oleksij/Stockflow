@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from apps.organizations.models import Membership, Organization
@@ -53,10 +54,24 @@ class MembershipSerializer(serializers.ModelSerializer[Membership]):
 
 
 class MembershipCreateSerializer(serializers.Serializer[dict[str, Any]]):
-    """Input serializer for inviting/adding an existing user to an organization."""
+    """Input serializer for inviting an existing user or provisioning a new employee."""
 
     email = serializers.EmailField(required=True)
     role = serializers.ChoiceField(choices=Membership.Role.choices, required=True)
+    full_name = serializers.CharField(required=False, allow_blank=True, max_length=150, default="")
+    password = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        min_length=8,
+        max_length=128,
+        default="",
+    )
+
+    def validate_password(self, value: str) -> str:
+        if value:
+            validate_password(value)
+        return value
 
 
 class MembershipUpdateSerializer(serializers.Serializer[dict[str, Any]]):

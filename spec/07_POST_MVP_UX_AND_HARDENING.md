@@ -19,6 +19,7 @@ Capture all production UX, security, and operational standards introduced during
   - Creation modals for Categories, Products, Warehouses, Suppliers, Purchase Orders, Movements, and Team Members (with empty-prerequisite toast guards).
   - Pen edit icon (`PATCH`) for `OWNER` and `MANAGER` on Products, Warehouses, Suppliers.
   - Trash delete icon (`DELETE` with custom modal confirmation, zero native `confirm()`) and Team role-change/deactivation controls visible strictly to `OWNER`.
+  - `OWNER` can directly provision new employees (`email`, `full_name`, temporary `password`, `role`) in `Zespół`; deactivated members disappear immediately from the active list; all users can change their password in `Ustawienia` (`POST /api/v1/auth/change-password/`).
   - Contextual debounced (`300ms`) search on 5 tabs (`Products`, `Warehouses`, `Orders`, `Suppliers`, `Team`), hidden on non-searchable tabs.
   - Centered 3D origami folding-square preloader (`~1/5 vh`) shown immediately on tab switches to prevent stale-view lag.
 

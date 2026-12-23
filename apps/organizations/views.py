@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import CustomUser
+from apps.accounts.services import register_user
 from apps.organizations.models import Membership, Organization
 from apps.organizations.permissions import IsOrgOwner, IsOrgOwnerOrReadOnly
 from apps.organizations.serializers import (
@@ -100,11 +101,11 @@ class OrganizationMemberListCreateView(APIView):
     @extend_schema(responses={200: MembershipSerializer(many=True)})
     def get(self, request: Request) -> Response:
         org: Organization = request.organization  # type: ignore[attr-defined]
-        memberships = (
-            Membership.objects.select_related("user")
-            .filter(organization=org)
-            .order_by("created_at")
-        )
+        include_inactive = request.query_params.get("include_inactive") == "true"
+        qs = Membership.objects.select_related("user").filter(organization=org)
+        if not include_inactive:
+            qs = qs.filter(is_active=True)
+        memberships = qs.order_by("created_at")
         return Response(
             MembershipSerializer(memberships, many=True).data,
             status=status.HTTP_200_OK,
@@ -120,11 +121,23 @@ class OrganizationMemberListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data["email"].strip().lower()
-        target_user = CustomUser.objects.filter(email__iexact=email, is_active=True).first()
+        target_user = CustomUser.objects.filter(email__iexact=email).first()
         if target_user is None:
+            password = serializer.validated_data.get("password", "")
+            if not password:
+                return Response(
+                    {"detail": "Password is required when creating a new employee account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            target_user = register_user(
+                email=email,
+                password=password,
+                full_name=serializer.validated_data.get("full_name", ""),
+            )
+        elif not target_user.is_active:
             return Response(
-                {"detail": "Active user with this email was not found."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"detail": "User account is deactivated."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
