@@ -764,8 +764,11 @@ function buildDonutChart(valuation, totalStr, currency, onSelectWarehouse) {
 
 function buildMovementsBarChart(movements, valuation, onFilterChange) {
   const filtered = movements.filter((m) => {
-    if (state.chartWarehouseId && m.warehouse !== state.chartWarehouseId) return false;
-    return true;
+    if (!state.chartWarehouseId) return true;
+    return (
+      m.source_warehouse === state.chartWarehouseId ||
+      m.target_warehouse === state.chartWarehouseId
+    );
   });
 
   const byDay = new Map();
