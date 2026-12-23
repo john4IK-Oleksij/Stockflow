@@ -38,6 +38,7 @@ const I18N = {
     address: "Adres",
     phone: "Telefon",
     costPrice: "Cena zakupu",
+    fifoCost: "Koszt jedn. (FIFO)",
     category: "Kategoria",
     signOut: "Wyloguj",
     searchPlaceholder: "Szukaj SKU, nazwy...",
@@ -158,6 +159,7 @@ const I18N = {
     address: "Адреса",
     phone: "Телефон",
     costPrice: "Ціна закупівлі",
+    fifoCost: "Собівартість (FIFO)",
     category: "Категорія",
     signOut: "Вийти",
     searchPlaceholder: "Пошук SKU, назви...",
@@ -965,12 +967,13 @@ async function renderMovements() {
   const panel = el("section", "panel");
   panel.appendChild(
     buildTable(
-      [t("date"), t("movementType"), t("sku"), t("quantity"), t("actor")],
+      [t("date"), t("movementType"), t("sku"), t("quantity"), t("fifoCost"), t("actor")],
       (data.results || []).map((m) => [
         m.created_at.slice(0, 16).replace("T", " "),
         statusBadge(m.movement_type),
         m.product_sku,
         m.quantity,
+        m.unit_cost !== null && m.unit_cost !== undefined ? m.unit_cost : "—",
         m.performed_by_email,
       ]),
     ),
