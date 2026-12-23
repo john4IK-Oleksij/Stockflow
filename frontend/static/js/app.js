@@ -83,6 +83,8 @@ const I18N = {
     needOrderPrereqs: "Najpierw dodaj dostawcę, magazyn i produkt.",
     needMovementPrereqs: "Najpierw dodaj magazyn i produkt.",
     sessionExpired: "Sesja wygasła — zaloguj się ponownie.",
+    onlyAvailablePrefix: "Dostępne na magazynie tylko:",
+    noStockInWh: "Brak towarów na wybranym magazynie.",
   },
   uk: {
     authSubtitle: "Увійдіть до складського кабінету",
@@ -164,6 +166,8 @@ const I18N = {
     needOrderPrereqs: "Спочатку додайте постачальника, склад і товар.",
     needMovementPrereqs: "Спочатку додайте склад і товар.",
     sessionExpired: "Сесія завершилася — увійдіть повторно.",
+    onlyAvailablePrefix: "В наявності на складі лише:",
+    noStockInWh: "На обраному складі немає товарів у наявності.",
   },
 };
 
@@ -179,6 +183,7 @@ const state = {
   search: "",
   products: [],
   warehouses: [],
+  balances: [],
 };
 
 const els = {
@@ -208,6 +213,8 @@ const els = {
   mvWarehouse: document.getElementById("mv-warehouse"),
   mvTargetGroup: document.getElementById("mv-target-group"),
   mvTargetWarehouse: document.getElementById("mv-target-warehouse"),
+  mvCostGroup: document.getElementById("mv-cost-group"),
+  mvCost: document.getElementById("mv-cost"),
   closeMvModal: document.getElementById("close-mv-modal"),
   toast: document.getElementById("toast"),
 };
@@ -359,24 +366,57 @@ function buildTable(headers, rows) {
   return wrap;
 }
 
+function getAvailableQty(warehouseId, productId) {
+  const match = state.balances.find(
+    (b) => b.warehouse === warehouseId && b.product === productId,
+  );
+  return match ? Number(match.quantity) : 0;
+}
+
+function populateMovementProducts() {
+  const mType = els.mvType.value;
+  const whId = els.mvWarehouse.value;
+  const prevVal = els.mvProduct.value;
+  els.mvProduct.replaceChildren();
+
+  let list = state.products;
+  if (mType === "OUT" || mType === "TRANSFER") {
+    list = state.products.filter((p) => getAvailableQty(whId, p.id) > 0);
+  }
+
+  for (const p of list) {
+    const avail = getAvailableQty(whId, p.id);
+    const label =
+      mType === "OUT" || mType === "TRANSFER"
+        ? `${p.sku} — ${p.name} (${avail} ${p.unit})`
+        : `${p.sku} — ${p.name}`;
+    const opt = el("option", "", label);
+    opt.value = p.id;
+    els.mvProduct.appendChild(opt);
+  }
+  if (list.some((p) => p.id === prevVal)) {
+    els.mvProduct.value = prevVal;
+  }
+  const prod = state.products.find((p) => p.id === els.mvProduct.value);
+  if (els.mvCost) {
+    els.mvCost.value = prod && prod.default_cost_price ? prod.default_cost_price : "0.00";
+  }
+}
+
 async function openMovementModal() {
-  const [prods, whs] = await Promise.all([
+  const [prods, whs, bals] = await Promise.all([
     apiFetch("/catalog/products/"),
     apiFetch("/warehouses/"),
+    apiFetch("/warehouses/balances/?page_size=100"),
   ]);
   state.products = prods.results || [];
   state.warehouses = whs.results || [];
+  state.balances = bals.results || [];
   if (state.products.length === 0 || state.warehouses.length === 0) {
     showToast(t("needMovementPrereqs"));
     return;
   }
 
-  els.mvProduct.replaceChildren();
-  for (const p of state.products) {
-    const opt = el("option", "", `${p.sku} — ${p.name}`);
-    opt.value = p.id;
-    els.mvProduct.appendChild(opt);
-  }
   els.mvWarehouse.replaceChildren();
   els.mvTargetWarehouse.replaceChildren();
   for (const w of state.warehouses) {
@@ -387,6 +427,10 @@ async function openMovementModal() {
     o2.value = w.id;
     els.mvTargetWarehouse.appendChild(o2);
   }
+  if (els.mvCostGroup) {
+    els.mvCostGroup.hidden = els.mvType.value !== "IN";
+  }
+  populateMovementProducts();
   els.mvModal.showModal();
 }
 
@@ -1268,6 +1312,21 @@ for (const btn of document.querySelectorAll(".sidebar__link")) {
 
 els.mvType.addEventListener("change", () => {
   els.mvTargetGroup.hidden = els.mvType.value !== "TRANSFER";
+  if (els.mvCostGroup) {
+    els.mvCostGroup.hidden = els.mvType.value !== "IN";
+  }
+  populateMovementProducts();
+});
+
+els.mvWarehouse.addEventListener("change", () => {
+  populateMovementProducts();
+});
+
+els.mvProduct.addEventListener("change", () => {
+  const prod = state.products.find((p) => p.id === els.mvProduct.value);
+  if (els.mvCost) {
+    els.mvCost.value = prod && prod.default_cost_price ? prod.default_cost_price : "0.00";
+  }
 });
 
 els.closeMvModal.addEventListener("click", () => els.mvModal.close());
@@ -1275,6 +1334,18 @@ els.closeMvModal.addEventListener("click", () => els.mvModal.close());
 els.mvForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const mType = els.mvType.value;
+  const qtyVal = Number(document.getElementById("mv-qty").value);
+  if (mType === "OUT" || mType === "TRANSFER") {
+    if (!els.mvProduct.value) {
+      showToast(t("noStockInWh"));
+      return;
+    }
+    const avail = getAvailableQty(els.mvWarehouse.value, els.mvProduct.value);
+    if (qtyVal > avail) {
+      showToast(`${t("onlyAvailablePrefix")} ${avail}`);
+      return;
+    }
+  }
   const payload = {
     movement_type: mType,
     product: els.mvProduct.value,
@@ -1282,6 +1353,9 @@ els.mvForm.addEventListener("submit", async (e) => {
   };
   if (mType === "IN") {
     payload.target_warehouse = els.mvWarehouse.value;
+    if (els.mvCost && els.mvCost.value !== "") {
+      payload.unit_cost = els.mvCost.value;
+    }
   } else if (mType === "OUT") {
     payload.source_warehouse = els.mvWarehouse.value;
   } else {
