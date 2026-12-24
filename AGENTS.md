@@ -62,6 +62,14 @@ Before implementing any security-sensitive change (auth, JWT, RBAC, multi-tenanc
 5. Never hard-code secrets, passwords, or tokens; never print `.env` contents or log raw tokens/credentials.
 6. Never claim OWASP or GDPR compliance without formal evidence.
 7. Never use bare `except Exception: pass` — log or raise a domain exception.
+8. Serialize OWNER membership changes by locking the organization row before the membership row and last-owner count.
+9. Existing-account invite acceptance requires authentication as the invited account and never changes its password; new accounts may set a password through the one-time invite.
+10. Keep PO edit and state-transition checks in the procurement service and lock the PO row for both operations.
+11. Reserve an idempotency key, mutate stock, and save the replay response in one transaction. Concurrent requests must replay or return `422`, never expose a database race error.
+12. Reject FIFO consumption when balance quantity exceeds open batch quantity; do not mask missing batch records with a default product cost.
+13. Run exports through Celery, serve valid XLSX for `xlsx`, separate downloads from job status JSON, and neutralize formula-like values in CSV.
+14. Apply shared-cache throttling to writes and a stricter rate to report generation.
+15. Django admin must not bypass domain invariants: membership inline changes are read-only unless routed through the organization service; admin password changes and deactivation revoke JWTs.
 
 ---
 
@@ -93,6 +101,9 @@ At the end of **every** iteration, BEFORE stopping:
    - RBAC & role protection (last `OWNER` deletion/demotion, self-elevation, mass assignment of `role`/`organization`/`is_staff`).
    - Token/session lifecycle (revocation on password change, deactivation, role demotion).
    - Concurrency & DB invariants (`transaction.atomic()`, `select_for_update()`, `CheckConstraint`, `UniqueConstraint`, `Idempotency-Key` races).
+   - Concurrent OWNER changes, PO edit vs approval, and same-key inventory retries.
+   - Existing-account invitation cannot change credentials; tenant export access and spreadsheet formula injection.
+   - Tech-admin membership edits cannot bypass owner checks/audit, and password or account deactivation from admin revokes tokens.
    - Input hygiene (`NaN`/`Infinity`, oversized payloads, secret-free logs, `manage.py check --deploy` under prod env).
 2. Run test suite: `pytest` (or `uv run pytest`).
 3. Run linter: `ruff check .` (or `uv run ruff check .`).

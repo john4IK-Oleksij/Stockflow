@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.models import Product
-from apps.inventory.models import StockMovement
+from apps.inventory.models import StockBatch, StockMovement
 from apps.organizations.models import Membership
 from apps.organizations.services import add_member
 from apps.warehouses.models import StockBalance, Warehouse
@@ -291,3 +291,47 @@ def test_cross_tenant_fk_injection_in_movement_returns_400(
         format="json",
     )
     assert resp.status_code == 400
+
+
+@pytest.mark.django_db
+def test_fifo_batch_mismatch_rejects_movement_without_changing_balance(
+    create_user,
+    org_factory,
+    auth_client,
+) -> None:
+    owner = create_user(email="fifo_mismatch@test.io")
+    org = org_factory(creator=owner, name="FIFO Mismatch", slug="fifo-mismatch")
+    warehouse = Warehouse.objects.create(organization=org, code="WH-F", name="Main")
+    product = Product.objects.create(organization=org, sku="FIFO-1", name="Tracked Item")
+    client = auth_client(owner, org=org)
+    received = client.post(
+        "/api/v1/inventory/movements/",
+        {
+            "movement_type": "IN",
+            "product": str(product.id),
+            "target_warehouse": str(warehouse.id),
+            "quantity": "2.000",
+            "unit_cost": "10.00",
+        },
+        format="json",
+    )
+    assert received.status_code == 201
+    StockBatch.objects.filter(source_movement_id=received.data["id"]).update(
+        remaining_quantity=Decimal("0.000")
+    )
+
+    response = client.post(
+        "/api/v1/inventory/movements/",
+        {
+            "movement_type": "OUT",
+            "product": str(product.id),
+            "source_warehouse": str(warehouse.id),
+            "quantity": "1.000",
+        },
+        format="json",
+    )
+    assert response.status_code == 409
+    assert StockBalance.objects.get(
+        organization=org, warehouse=warehouse, product=product
+    ).quantity == Decimal("2.000")
+    assert StockMovement.objects.for_org(org).count() == 1

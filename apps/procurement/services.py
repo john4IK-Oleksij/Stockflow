@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import CustomUser
 from apps.audit.services import AuditService
 from apps.inventory.services import InventoryService
-from apps.procurement.models import PurchaseOrder
+from apps.organizations.models import Organization
+from apps.procurement.models import PurchaseOrder, PurchaseOrderItem
 
 
 class ProcurementDomainError(Exception):
@@ -21,6 +24,77 @@ class InvalidStateTransitionError(ProcurementDomainError):
 
 class ProcurementService:
     """Single authoritative state machine for PurchaseOrder lifecycle transitions."""
+
+    @staticmethod
+    @transaction.atomic
+    def create_draft_order(
+        *,
+        organization: Organization,
+        actor: CustomUser,
+        order_data: dict[str, Any],
+        items_data: list[dict[str, Any]],
+    ) -> PurchaseOrder:
+        """Create a DRAFT purchase order and its line items atomically."""
+        po = PurchaseOrder.objects.create(
+            organization=organization,
+            created_by=actor,
+            status=PurchaseOrder.Status.DRAFT,
+            **order_data,
+        )
+        if items_data:
+            PurchaseOrderItem.objects.bulk_create(
+                [PurchaseOrderItem(purchase_order=po, **item) for item in items_data]
+            )
+        return po
+
+    @staticmethod
+    @transaction.atomic
+    def update_draft_order(
+        *,
+        po: PurchaseOrder,
+        order_data: dict[str, Any],
+        items_data: list[dict[str, Any]] | None,
+        actor: CustomUser,
+    ) -> PurchaseOrder:
+        """Update a DRAFT order under a row lock so approval cannot race an edit."""
+        locked_po = PurchaseOrder.objects.select_for_update().get(pk=po.pk)
+        if locked_po.status != PurchaseOrder.Status.DRAFT:
+            raise InvalidStateTransitionError(
+                f"Cannot edit PurchaseOrder in status '{locked_po.status}'. Must be DRAFT."
+            )
+
+        before_state = {
+            "order_number": locked_po.order_number,
+            "supplier_id": str(locked_po.supplier_id),
+            "warehouse_id": str(locked_po.warehouse_id),
+            "item_count": locked_po.items.count(),
+        }
+        for attr, value in order_data.items():
+            setattr(locked_po, attr, value)
+        if order_data:
+            locked_po.save(update_fields=[*order_data.keys(), "updated_at"])
+
+        if items_data is not None:
+            locked_po.items.all().delete()
+            PurchaseOrderItem.objects.bulk_create(
+                [PurchaseOrderItem(purchase_order=locked_po, **item) for item in items_data]
+            )
+
+        AuditService.log_event(
+            organization=locked_po.organization,
+            actor=actor,
+            action="PO_UPDATED",
+            entity_type="PurchaseOrder",
+            entity_id=locked_po.id,
+            before_state=before_state,
+            after_state={
+                "order_number": locked_po.order_number,
+                "supplier_id": str(locked_po.supplier_id),
+                "warehouse_id": str(locked_po.warehouse_id),
+                "item_count": locked_po.items.count(),
+            },
+        )
+        return locked_po
 
     @staticmethod
     @transaction.atomic

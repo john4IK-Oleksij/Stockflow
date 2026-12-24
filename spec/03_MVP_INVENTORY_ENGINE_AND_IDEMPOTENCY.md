@@ -58,6 +58,7 @@ All stock mutations MUST go through `InventoryService`:
 4. **`adjust_stock(org, product, warehouse, new_quantity, user, note="") -> StockMovement`**
    - Computes delta (`new_quantity - current_quantity`) inside `transaction.atomic()` with `select_for_update()`.
    - Records `StockMovement(movement_type="ADJUSTMENT", ...)` with audit note.
+   - If the locked balance cannot be reconciled with open FIFO batches, raise an inventory invariant error mapped to `409`; never value missing batch quantity from `Product.default_cost_price`.
 
 ---
 
@@ -76,7 +77,9 @@ All stock mutations MUST go through `InventoryService`:
    - Look up `(organization, key, endpoint)`.
    - If found and `request_hash` matches: immediately return cached `(response_status, response_body)` with header `Idempotent-Replayed: true` (do **not** mutate stock again).
    - If found and `request_hash` differs: return `422 Unprocessable Entity` (`"Idempotency-Key reused with different payload"`).
-   - If not found: execute `InventoryService` inside `transaction.atomic()`, store `IdempotencyRecord`, and return response.
+   - If not found: create a unique in-transaction reservation, execute `InventoryService`, save the response body/status on that same record, and commit all of it in one `transaction.atomic()` block.
+   - If a concurrent request wins the unique reservation, reload its committed record and replay the response. A same-key/different-payload race returns `422`; it must never return a raw `IntegrityError` or commit a second stock mutation.
+   - Reject keys longer than 128 characters with `400`.
 
 ---
 

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Value
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -17,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import CustomUser
+from apps.accounts.throttles import ExportUserRateThrottle
 from apps.analytics.models import ExportJob
 from apps.analytics.serializers import ExportJobCreateSerializer, ExportJobSerializer
 from apps.analytics.tasks import generate_stock_export_task
@@ -241,6 +244,7 @@ class ExportJobCreateView(APIView):
     """Create an async stock export job and dispatch it to Celery."""
 
     permission_classes = (IsOrgViewer,)
+    throttle_classes = (ExportUserRateThrottle,)
 
     @extend_schema(
         request=ExportJobCreateSerializer,
@@ -259,7 +263,7 @@ class ExportJobCreateView(APIView):
             warehouse=serializer.validated_data.get("warehouse"),
             status=ExportJob.Status.PENDING,
         )
-        generate_stock_export_task(str(job.id))
+        generate_stock_export_task.delay(str(job.id))
         job.refresh_from_db()
         return Response(ExportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
 
@@ -274,3 +278,39 @@ class ExportJobDetailView(APIView):
         org: Organization = request.organization  # type: ignore[attr-defined]
         job = get_object_or_404(ExportJob.objects.for_org(org), pk=job_id)
         return Response(ExportJobSerializer(job).data, status=status.HTTP_200_OK)
+
+
+class ExportJobDownloadView(APIView):
+    """Download a completed export without embedding its contents in status JSON."""
+
+    permission_classes = (IsOrgViewer,)
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request: Request, job_id: str) -> HttpResponse | Response:
+        org: Organization = request.organization  # type: ignore[attr-defined]
+        job = get_object_or_404(ExportJob.objects.for_org(org), pk=job_id)
+        if job.status != ExportJob.Status.COMPLETED:
+            return Response(
+                {"detail": "Export is not ready for download."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if job.export_format == ExportJob.Format.XLSX:
+            try:
+                content = base64.b64decode(job.file_content, validate=True)
+            except ValueError:
+                content = b""
+            if content.startswith(b"PK"):
+                content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            else:
+                # Older releases stored CSV text while labeling it as XLSX.
+                content = job.file_content.encode("utf-8-sig")
+                job.file_name = f"{job.file_name.rsplit('.', 1)[0]}.csv"
+                content_type = "text/csv; charset=utf-8"
+        else:
+            content = job.file_content.encode("utf-8-sig")
+            content_type = "text/csv; charset=utf-8"
+
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{job.file_name}"'
+        return response

@@ -13,8 +13,18 @@ class MembershipInline(admin.TabularInline):  # type: ignore[type-arg]
     model = Membership
     extra = 0
     fields = ("user", "role", "is_active", "created_at")
-    readonly_fields = ("created_at",)
+    readonly_fields = fields
     autocomplete_fields = ("user",)
+
+    def has_add_permission(self, request: HttpRequest, obj: Organization | None = None) -> bool:
+        return False
+
+    def has_delete_permission(
+        self,
+        request: HttpRequest,
+        obj: Organization | None = None,
+    ) -> bool:
+        return False
 
 
 @admin.register(Organization)

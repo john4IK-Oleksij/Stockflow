@@ -29,6 +29,9 @@ Upgrade the inventory engine with First-In-First-Out (FIFO) batch cost tracking,
    - Computes exact **COGS (Cost of Goods Sold)** = sum(`consumed_qty * batch.unit_cost`) and stores weighted `unit_cost` on the `OUT` `StockMovement`.
 3. **On `TRANSFER`**:
    - Consumes FIFO batches from `source_warehouse` and creates corresponding batches in `target_warehouse` preserving original `unit_cost` and `received_at`.
+4. **Batch/Balance Reconciliation**:
+   - If an `OUT`, `TRANSFER`, or downward `ADJUSTMENT` requires more quantity than open FIFO batches record, roll the transaction back and return `409 Conflict`.
+   - Do not hide missing batch records by using `Product.default_cost_price`; that price is a replenishment default, not evidence for historical COGS.
 
 ---
 
@@ -43,6 +46,7 @@ Upgrade the inventory engine with First-In-First-Out (FIFO) batch cost tracking,
 - `after_state`: `JSONField(null=True, blank=True)`
 - `ip_address`: `GenericIPAddressField(null=True, blank=True)`
 - **Index**: `Index(fields=["organization", "-created_at"])`
+- Audit member addition/reactivation, role changes, deactivation, and invite issuance. Never store invite tokens, passwords, JWTs, or other credentials in audit state.
 
 ### Endpoint
 - `GET /api/v1/audit/logs/` (`IsOrgManager` / `IsOrgOwner`): filter by `action`, `entity_type`, `actor`, `date_from`, `date_to`. Read-only.

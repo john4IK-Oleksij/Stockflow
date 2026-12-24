@@ -11,6 +11,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, viewsets
 
 from apps.accounts.models import CustomUser
+from apps.accounts.throttles import WriteUserRateThrottle
 from apps.audit.services import AuditService
 from apps.catalog.models import Category, Product
 from apps.catalog.serializers import CategorySerializer, ProductSerializer
@@ -24,6 +25,7 @@ class CategoryViewSet(viewsets.ModelViewSet[Category]):
     queryset = Category.objects.none()
     serializer_class = CategorySerializer
     permission_classes = (IsOrgManagerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
     pagination_class = StandardResultsSetPagination
     filter_backends = (filters.SearchFilter, filters.OrderingFilter)
     search_fields = ("name",)
@@ -43,6 +45,7 @@ class ProductViewSet(viewsets.ModelViewSet[Product]):
     queryset = Product.objects.none()
     serializer_class = ProductSerializer
     permission_classes = (IsOrgManagerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
     pagination_class = StandardResultsSetPagination
     filter_backends = (DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter)
     filterset_fields = ("category", "unit", "is_active")

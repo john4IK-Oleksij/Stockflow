@@ -6,6 +6,7 @@ from django.db import transaction
 
 from apps.accounts.models import CustomUser
 from apps.accounts.services import revoke_user_tokens
+from apps.audit.services import AuditService
 from apps.organizations.models import Membership, Organization
 
 _ROLE_RANK: dict[str, int] = {
@@ -60,25 +61,46 @@ def add_member(
     organization: Organization,
     user: CustomUser,
     role: str,
+    actor: CustomUser | None = None,
 ) -> Membership:
     """Add a user to an organization or reactivate an inactive membership."""
+    organization = Organization.objects.select_for_update().get(pk=organization.pk)
     existing = (
         Membership.objects.select_for_update().filter(organization=organization, user=user).first()
     )
     if existing is not None:
         if existing.is_active:
             raise MembershipConflictError("User is already an active member of this organization.")
+        before_state = {"role": existing.role, "is_active": existing.is_active}
         existing.role = role
         existing.is_active = True
         existing.save(update_fields=["role", "is_active", "updated_at"])
+        AuditService.log_event(
+            organization=organization,
+            actor=actor,
+            action="MEMBER_REACTIVATED",
+            entity_type="Membership",
+            entity_id=existing.id,
+            before_state=before_state,
+            after_state={"role": existing.role, "is_active": existing.is_active},
+        )
         return existing
 
-    return Membership.objects.create(
+    membership = Membership.objects.create(
         organization=organization,
         user=user,
         role=role,
         is_active=True,
     )
+    AuditService.log_event(
+        organization=organization,
+        actor=actor,
+        action="MEMBER_ADDED",
+        entity_type="Membership",
+        entity_id=membership.id,
+        after_state={"user_id": str(user.id), "role": role, "is_active": True},
+    )
+    return membership
 
 
 @transaction.atomic
@@ -90,12 +112,12 @@ def update_member(
     is_active: bool | None = None,
 ) -> Membership:
     """Update a member's role or active status with last-OWNER and revocation guards."""
+    organization = Organization.objects.select_for_update().get(pk=membership.organization_id)
     locked_membership = (
         Membership.objects.select_for_update()
         .select_related("user", "organization")
         .get(pk=membership.pk)
     )
-
     new_role = role if role is not None else locked_membership.role
     new_is_active = is_active if is_active is not None else locked_membership.is_active
 
@@ -112,15 +134,11 @@ def update_member(
     )
     will_be_active_owner = new_role == Membership.Role.OWNER and new_is_active
     if was_active_owner and not will_be_active_owner:
-        active_owners_count = (
-            Membership.objects.select_for_update()
-            .filter(
-                organization=locked_membership.organization,
-                role=Membership.Role.OWNER,
-                is_active=True,
-            )
-            .count()
-        )
+        active_owners_count = Membership.objects.filter(
+            organization=organization,
+            role=Membership.Role.OWNER,
+            is_active=True,
+        ).count()
         if active_owners_count <= 1:
             raise LastOwnerError(
                 "Cannot demote or deactivate the last active OWNER of the organization."
@@ -128,6 +146,7 @@ def update_member(
 
     role_demoted = _ROLE_RANK[new_role] < _ROLE_RANK[locked_membership.role]
     deactivated = locked_membership.is_active and not new_is_active
+    before_state = {"role": locked_membership.role, "is_active": locked_membership.is_active}
 
     locked_membership.role = new_role
     locked_membership.is_active = new_is_active
@@ -135,6 +154,17 @@ def update_member(
 
     if role_demoted or deactivated:
         revoke_user_tokens(locked_membership.user)
+
+    if before_state != {"role": locked_membership.role, "is_active": locked_membership.is_active}:
+        AuditService.log_event(
+            organization=organization,
+            actor=actor,
+            action="MEMBER_DEACTIVATED" if deactivated else "MEMBER_ROLE_CHANGED",
+            entity_type="Membership",
+            entity_id=locked_membership.id,
+            before_state=before_state,
+            after_state={"role": locked_membership.role, "is_active": locked_membership.is_active},
+        )
 
     return locked_membership
 

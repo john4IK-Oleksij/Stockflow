@@ -20,7 +20,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import CustomUser
 from apps.accounts.services import register_user
-from apps.accounts.throttles import AuthAnonRateThrottle
+from apps.accounts.throttles import AuthAnonRateThrottle, WriteUserRateThrottle
+from apps.audit.services import AuditService
 from apps.organizations.email_service import send_invite_email_via_brevo
 from apps.organizations.models import Membership, Organization, OrganizationInvite
 from apps.organizations.permissions import IsOrgOwner, IsOrgOwnerOrReadOnly
@@ -48,6 +49,7 @@ class OrganizationListCreateView(APIView):
     """List user's active organizations or create a new organization."""
 
     permission_classes = (IsAuthenticated,)
+    throttle_classes = (WriteUserRateThrottle,)
 
     @extend_schema(responses={200: OrganizationSerializer(many=True)})
     def get(self, request: Request) -> Response:
@@ -85,6 +87,7 @@ class CurrentOrganizationView(APIView):
     """View or update the active organization specified by X-Organization-ID."""
 
     permission_classes = (IsOrgOwnerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
 
     @extend_schema(responses={200: OrganizationSerializer})
     def get(self, request: Request) -> Response:
@@ -107,6 +110,7 @@ class OrganizationMemberListCreateView(APIView):
     """List organization members or add an existing user to the organization."""
 
     permission_classes = (IsOrgOwnerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
 
     @extend_schema(responses={200: MembershipSerializer(many=True)})
     def get(self, request: Request) -> Response:
@@ -155,6 +159,7 @@ class OrganizationMemberListCreateView(APIView):
                 organization=org,
                 user=target_user,
                 role=serializer.validated_data["role"],
+                actor=request.user,
             )
         except MembershipConflictError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
@@ -169,6 +174,7 @@ class OrganizationMemberDetailView(APIView):
     """Update a member's role/status or deactivate a member (OWNER only)."""
 
     permission_classes = (IsOrgOwner,)
+    throttle_classes = (WriteUserRateThrottle,)
 
     @extend_schema(
         request=MembershipUpdateSerializer,
@@ -220,6 +226,7 @@ class OrganizationInviteCreateView(APIView):
     """Create a 15-minute one-time invite and send bilingual HTML + PDF email via Brevo."""
 
     permission_classes = (IsOrgOwner,)
+    throttle_classes = (WriteUserRateThrottle,)
 
     @extend_schema(request=InviteCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request: Request) -> Response:
@@ -242,6 +249,14 @@ class OrganizationInviteCreateView(APIView):
             role=role,
             token=token,
             expires_at=expires_at,
+        )
+        AuditService.log_event(
+            organization=org,
+            actor=actor,
+            action="MEMBER_INVITED",
+            entity_type="OrganizationInvite",
+            entity_id=invite.id,
+            after_state={"email": email, "role": role, "expires_at": expires_at.isoformat()},
         )
 
         base_url = request.build_absolute_uri("/").rstrip("/")
@@ -271,7 +286,6 @@ class OrganizationInviteCreateView(APIView):
 class OrganizationInviteAcceptView(APIView):
     """Accept a 15-minute invite, set password, join organization, and return JWT pair."""
 
-    authentication_classes = ()
     permission_classes = (AllowAny,)
     throttle_classes = (AuthAnonRateThrottle,)
 
@@ -305,16 +319,31 @@ class OrganizationInviteAcceptView(APIView):
                 full_name=full_name or invite.full_name,
             )
         else:
-            user.set_password(password)
-            if full_name:
-                user.full_name = full_name
-            user.is_active = True
-            user.save(update_fields=["password", "full_name", "is_active", "updated_at"])
+            if not user.is_active:
+                return Response(
+                    {"detail": "This account is deactivated. Contact your administrator."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not request.user.is_authenticated:
+                return Response(
+                    {"detail": "Sign in to this account before accepting the organization invite."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+            if request.user.pk != user.pk:
+                return Response(
+                    {"detail": "Sign in with the account that matches the invited email."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         try:
-            add_member(organization=invite.organization, user=user, role=invite.role)
-        except MembershipConflictError:
-            pass
+            add_member(
+                organization=invite.organization,
+                user=user,
+                role=invite.role,
+                actor=user,
+            )
+        except MembershipConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
 
         invite.used_at = timezone.now()
         invite.save(update_fields=["used_at", "updated_at"])

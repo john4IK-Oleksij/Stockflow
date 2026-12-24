@@ -3,9 +3,21 @@
 from __future__ import annotations
 
 import pytest
+from django.contrib.admin.sites import AdminSite
+from django.test import RequestFactory
 
+from apps.audit.models import AuditLog
+from apps.organizations.admin import MembershipInline
 from apps.organizations.models import Membership
 from apps.organizations.services import add_member
+
+
+def test_organization_admin_membership_inline_is_read_only() -> None:
+    inline = MembershipInline(Membership, AdminSite())
+    request = RequestFactory().get("/admin/organizations/organization/")
+    assert set(inline.get_readonly_fields(request)) == {"user", "role", "is_active", "created_at"}
+    assert inline.has_add_permission(request) is False
+    assert inline.has_delete_permission(request) is False
 
 
 @pytest.mark.django_db
@@ -146,6 +158,11 @@ def test_role_demotion_revokes_target_user_tokens(create_user, org_factory, auth
         format="json",
     )
     assert resp.status_code == 200
+    assert AuditLog.objects.filter(
+        organization=org,
+        action="MEMBER_ROLE_CHANGED",
+        entity_id=mgr_membership.id,
+    ).exists()
 
     # Manager's old access token is now revoked (401)
     assert mgr_client.get("/api/v1/organizations/current/").status_code == 401
@@ -174,6 +191,11 @@ def test_owner_can_provision_new_employee_and_deactivated_hidden_by_default(
     )
     assert create_resp.status_code == 201
     member_id = create_resp.data["id"]
+    assert AuditLog.objects.filter(
+        organization=org,
+        action="MEMBER_ADDED",
+        entity_id=member_id,
+    ).exists()
 
     # Default list shows 2 active members
     assert len(owner_client.get("/api/v1/organizations/members/").data) == 2

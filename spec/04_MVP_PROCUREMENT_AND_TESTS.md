@@ -48,6 +48,11 @@ Allowed transitions:
 - `DRAFT` / `APPROVED` / `ORDERED` -> `CANCELLED`
 - `RECEIVED` and `CANCELLED` are **terminal states** (any further transition raises `InvalidStateTransitionError` -> HTTP `409 Conflict`).
 
+### Concurrent DRAFT Editing
+- `ProcurementService.update_draft_order()` locks the `PurchaseOrder` with `select_for_update()` and checks `status == DRAFT` under that lock before updating fields or replacing line items.
+- Approval and every other state transition lock the same PO row. A concurrent edit either commits before approval or returns `409` after approval; it cannot change approved/orderable line items.
+- Views and serializers handle HTTP parsing/validation and delegate PO mutations to `ProcurementService`.
+
 ### Receiving Workflow (`ProcurementService.receive_order(po, user)`)
 Inside `with transaction.atomic():`:
 1. Lock `PurchaseOrder` with `select_for_update()`.

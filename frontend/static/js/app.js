@@ -392,9 +392,10 @@ async function refreshAccessToken() {
 }
 
 async function apiFetch(path, options = {}, retried = false) {
+  const { noRefresh = false, ...fetchOptions } = options;
   const headers = {
-    "Content-Type": "application/json",
-    ...(options.headers || {}),
+    ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+    ...(fetchOptions.headers || {}),
   };
   if (state.accessToken) {
     headers.Authorization = `Bearer ${state.accessToken}`;
@@ -402,8 +403,8 @@ async function apiFetch(path, options = {}, retried = false) {
   if (state.orgId) {
     headers["X-Organization-ID"] = state.orgId;
   }
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (res.status === 401 && !retried && !path.startsWith("/auth/")) {
+  const res = await fetch(`${API_BASE}${path}`, { ...fetchOptions, headers });
+  if (res.status === 401 && !noRefresh && !retried && !path.startsWith("/auth/")) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       return apiFetch(path, options, true);
@@ -428,6 +429,26 @@ async function apiFetch(path, options = {}, retried = false) {
     throw new Error(data.detail || JSON.stringify(data));
   }
   return data;
+}
+
+async function apiDownload(path, retried = false) {
+  const headers = {};
+  if (state.accessToken) headers.Authorization = `Bearer ${state.accessToken}`;
+  if (state.orgId) headers["X-Organization-ID"] = state.orgId;
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (res.status === 401 && !retried) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return apiDownload(path, true);
+  }
+  if (res.status >= 500) {
+    window.location.href = `/error/${res.status}/`;
+    throw new Error(`HTTP ${res.status} error.`);
+  }
+  if (!res.ok) {
+    const data = await res.json();
+    throw new Error(data.detail || JSON.stringify(data));
+  }
+  return res.blob();
 }
 
 function wrapPasswordInput(input) {
@@ -638,23 +659,22 @@ async function downloadCsvExport() {
       method: "POST",
       body: JSON.stringify({ format: "csv" }),
     });
-    if (job.status !== "COMPLETED") {
+    for (let attempt = 0; job.status === "PENDING" || job.status === "PROCESSING"; attempt += 1) {
+      if (attempt >= 60) throw new Error("Export is taking longer than expected.");
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
       job = await apiFetch(`/analytics/exports/${job.id}/`);
     }
-    if (job.file_content) {
-      const blob = new Blob(["\uFEFF" + job.file_content], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = job.file_name || "stockflow_export.csv";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast(`${t("exportReady")}: ${a.download}`);
-    } else {
-      showToast(`${t("exportReady")}: ${job.status}`);
-    }
+    if (job.status !== "COMPLETED") throw new Error("Export generation failed.");
+    const blob = await apiDownload(`/analytics/exports/${job.id}/download/`);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = job.file_name || "stockflow_export.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`${t("exportReady")}: ${a.download}`);
   } catch (e) {
     showToast(e.message);
   }
@@ -2079,6 +2099,10 @@ els.loginForm.addEventListener("submit", async (e) => {
     state.refreshToken = data.refresh || "";
     sessionStorage.setItem("sf_access", data.access);
     if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
+    if (inviteToken) {
+      await acceptOrganizationInvite(inviteToken);
+      return;
+    }
     await initSession();
   } catch (err) {
     showToast(err.message);
@@ -2218,6 +2242,29 @@ applyTranslations();
 
 const urlParams = new URLSearchParams(window.location.search);
 const inviteToken = urlParams.get("invite");
+async function acceptOrganizationInvite(token) {
+  const data = await apiFetch(
+    "/organizations/invites/accept/",
+    {
+      method: "POST",
+      noRefresh: true,
+      body: JSON.stringify({
+        token,
+        full_name: document.getElementById("invite-name").value.trim(),
+        password: document.getElementById("invite-password").value,
+      }),
+    },
+  );
+  state.accessToken = data.access;
+  state.refreshToken = data.refresh || "";
+  state.orgId = data.organization_id || "";
+  sessionStorage.setItem("sf_access", data.access);
+  if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
+  if (data.organization_id) sessionStorage.setItem("sf_org_id", data.organization_id);
+  window.history.replaceState({}, "", "/");
+  els.inviteForm.hidden = true;
+  await initSession();
+}
 if (inviteToken && els.inviteForm) {
   els.loginForm.hidden = true;
   els.registerForm.hidden = true;
@@ -2225,24 +2272,14 @@ if (inviteToken && els.inviteForm) {
   els.inviteForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const data = await apiFetch("/organizations/invites/accept/", {
-        method: "POST",
-        body: JSON.stringify({
-          token: inviteToken,
-          full_name: document.getElementById("invite-name").value.trim(),
-          password: document.getElementById("invite-password").value,
-        }),
-      });
-      state.accessToken = data.access;
-      state.refreshToken = data.refresh || "";
-      state.orgId = data.organization_id || "";
-      sessionStorage.setItem("sf_access", data.access);
-      if (data.refresh) sessionStorage.setItem("sf_refresh", data.refresh);
-      if (data.organization_id) sessionStorage.setItem("sf_org_id", data.organization_id);
-      window.history.replaceState({}, "", "/");
-      els.inviteForm.hidden = true;
-      await initSession();
+      await acceptOrganizationInvite(inviteToken);
     } catch (err) {
+      if (err.message.includes("Sign in to this account")) {
+        els.inviteForm.hidden = true;
+        document.querySelector(".auth-tabs").hidden = false;
+        els.loginForm.hidden = false;
+        els.registerForm.hidden = true;
+      }
       showToast(err.message);
     }
   });

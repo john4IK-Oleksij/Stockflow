@@ -117,6 +117,8 @@ REST_FRAMEWORK = {
         "auth_anon": "20/minute",
         "anon": "60/minute",
         "user": "300/minute",
+        "write": "60/minute",
+        "export": "10/minute",
     },
 }
 

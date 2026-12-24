@@ -40,7 +40,6 @@ class ExportJobSerializer(serializers.ModelSerializer[ExportJob]):
             "warehouse",
             "status",
             "file_name",
-            "file_content",
             "created_at",
             "updated_at",
         )

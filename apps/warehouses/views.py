@@ -9,6 +9,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, generics, viewsets
 
 from apps.accounts.models import CustomUser
+from apps.accounts.throttles import WriteUserRateThrottle
 from apps.audit.services import AuditService
 from apps.common.pagination import StandardResultsSetPagination
 from apps.organizations.permissions import IsOrgManagerOrReadOnly, IsOrgViewer
@@ -23,6 +24,7 @@ class WarehouseViewSet(viewsets.ModelViewSet[Warehouse]):
     queryset = Warehouse.objects.none()
     serializer_class = WarehouseSerializer
     permission_classes = (IsOrgManagerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
     pagination_class = StandardResultsSetPagination
     filter_backends = (DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter)
     filterset_fields = ("is_active",)

@@ -30,6 +30,10 @@ class InvalidMovementError(InventoryDomainError):
     """Raised when a movement violates business or cross-tenant invariants (HTTP 400)."""
 
 
+class InventoryInvariantError(InventoryDomainError):
+    """Raised when stored balances cannot be reconciled with FIFO batch records."""
+
+
 def _validate_positive_qty(quantity: Decimal) -> Decimal:
     if not isinstance(quantity, Decimal) or not quantity.is_finite() or quantity <= Decimal("0"):
         raise InvalidMovementError("Quantity must be a finite number greater than 0.")
@@ -117,9 +121,10 @@ def _consume_fifo_batches(
             QTY_QUANT, rounding=ROUND_HALF_UP
         )
 
-    # Fallback cost if legacy balance existed without batches
     if remaining_to_consume > Decimal("0"):
-        total_cogs += remaining_to_consume * product.default_cost_price
+        raise InventoryInvariantError(
+            "Stock balance exceeds the remaining quantity recorded in FIFO batches."
+        )
 
     return total_cogs, consumed_slices
 

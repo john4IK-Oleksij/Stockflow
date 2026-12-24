@@ -5,13 +5,13 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from django.db import transaction
 from rest_framework import serializers
 
 from apps.accounts.models import CustomUser
 from apps.catalog.models import Product
 from apps.organizations.models import Organization
 from apps.procurement.models import PurchaseOrder, PurchaseOrderItem, Supplier
+from apps.procurement.services import ProcurementService
 from apps.warehouses.models import Warehouse
 
 
@@ -154,35 +154,24 @@ class PurchaseOrderSerializer(serializers.ModelSerializer[PurchaseOrder]):
             seen_products.add(product.id)
         return value
 
-    @transaction.atomic
     def create(self, validated_data: dict[str, Any]) -> PurchaseOrder:
         items_data = validated_data.pop("items", [])
         request = self.context["request"]
         org: Organization = request.organization
         user: CustomUser = request.user
-
-        po = PurchaseOrder.objects.create(
+        return ProcurementService.create_draft_order(
             organization=org,
-            created_by=user,
-            status=PurchaseOrder.Status.DRAFT,
-            **validated_data,
+            actor=user,
+            order_data=validated_data,
+            items_data=items_data,
         )
-        if items_data:
-            PurchaseOrderItem.objects.bulk_create(
-                [PurchaseOrderItem(purchase_order=po, **item) for item in items_data]
-            )
-        return po
 
-    @transaction.atomic
     def update(self, instance: PurchaseOrder, validated_data: dict[str, Any]) -> PurchaseOrder:
         items_data = validated_data.pop("items", None)
-        for attr, val in validated_data.items():
-            setattr(instance, attr, val)
-        instance.save()
-
-        if items_data is not None:
-            instance.items.all().delete()
-            PurchaseOrderItem.objects.bulk_create(
-                [PurchaseOrderItem(purchase_order=instance, **item) for item in items_data]
-            )
-        return instance
+        request = self.context["request"]
+        return ProcurementService.update_draft_order(
+            po=instance,
+            order_data=validated_data,
+            items_data=items_data,
+            actor=request.user,
+        )

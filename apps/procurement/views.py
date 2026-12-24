@@ -13,8 +13,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.models import CustomUser
+from apps.accounts.throttles import WriteUserRateThrottle
 from apps.audit.services import AuditService
 from apps.common.pagination import StandardResultsSetPagination
+from apps.inventory.services import InventoryInvariantError
 from apps.organizations.permissions import IsOrgManager, IsOrgManagerOrReadOnly
 from apps.procurement.models import PurchaseOrder, PurchaseOrderItem, Supplier
 from apps.procurement.serializers import PurchaseOrderSerializer, SupplierSerializer
@@ -27,6 +29,7 @@ class SupplierViewSet(viewsets.ModelViewSet[Supplier]):
     queryset = Supplier.objects.none()
     serializer_class = SupplierSerializer
     permission_classes = (IsOrgManagerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
     pagination_class = StandardResultsSetPagination
     filter_backends = (DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter)
     filterset_fields = ("is_active",)
@@ -68,6 +71,7 @@ class PurchaseOrderViewSet(
     queryset = PurchaseOrder.objects.none()
     serializer_class = PurchaseOrderSerializer
     permission_classes = (IsOrgManagerOrReadOnly,)
+    throttle_classes = (WriteUserRateThrottle,)
     pagination_class = StandardResultsSetPagination
     filter_backends = (DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter)
     filterset_fields = ("status", "supplier", "warehouse")
@@ -88,13 +92,13 @@ class PurchaseOrderViewSet(
         )
 
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        po = self.get_object()
-        if po.status != PurchaseOrder.Status.DRAFT:
+        try:
+            return super().update(request, *args, **kwargs)
+        except InvalidStateTransitionError as exc:
             return Response(
-                {"detail": f"Cannot edit PurchaseOrder in status '{po.status}'. Must be DRAFT."},
+                {"detail": str(exc)},
                 status=status.HTTP_409_CONFLICT,
             )
-        return super().update(request, *args, **kwargs)
 
     @extend_schema(request=None, responses={200: PurchaseOrderSerializer})
     @action(detail=True, methods=["post"], permission_classes=(IsOrgManager,))
@@ -125,7 +129,7 @@ class PurchaseOrderViewSet(
         user: CustomUser = request.user  # type: ignore[assignment]
         try:
             updated = ProcurementService.receive_order(po=po, user=user)
-        except InvalidStateTransitionError as exc:
+        except (InvalidStateTransitionError, InventoryInvariantError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(PurchaseOrderSerializer(updated).data, status=status.HTTP_200_OK)
 

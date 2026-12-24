@@ -1,5 +1,7 @@
 """Django admin registration for CustomUser."""
 
+from typing import Any
+
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.db.models import QuerySet
@@ -18,6 +20,16 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ("email", "full_name")
     readonly_fields = ("id", "created_at", "updated_at", "last_login")
     actions = ("block_and_revoke_users",)
+
+    def save_model(self, request: HttpRequest, obj: CustomUser, form: Any, change: bool) -> None:
+        previous = None
+        if change:
+            previous = CustomUser.objects.filter(pk=obj.pk).values("password", "is_active").first()
+        super().save_model(request, obj, form, change)
+        if previous is not None and (
+            previous["password"] != obj.password or (previous["is_active"] and not obj.is_active)
+        ):
+            revoke_user_tokens(obj)
 
     @admin.action(description="Zablokuj konto i unieważnij wszystkie tokeny JWT")
     def block_and_revoke_users(

@@ -20,7 +20,7 @@ class ExportJob(TenantModel):
 
     class Format(models.TextChoices):
         CSV = "csv", "CSV"
-        XLSX = "xlsx", "Excel (CSV-compatible)"
+        XLSX = "xlsx", "Excel workbook (XLSX)"
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

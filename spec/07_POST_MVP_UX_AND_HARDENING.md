@@ -21,6 +21,7 @@ Capture all production UX, security, and operational standards introduced during
   - Trash delete icon (`DELETE` with custom modal confirmation, zero native `confirm()`) and Team role-change/deactivation controls visible strictly to `OWNER`.
   - `OWNER` can directly provision new employees (`email`, `full_name`, temporary `password`, `role`) in `Zespół`; deactivated members disappear immediately from the active list; all users can change their password in `Ustawienia` (`POST /api/v1/auth/change-password/`).
   - **Brevo 15-Min Email Invites + Branded Bilingual PDF (`fpdf2`):** `POST /api/v1/organizations/invites/` creates a 15-minute one-time `OrganizationInvite` and sends a bilingual (`PL + UK`) HTML email with a branded, colorful `fpdf2` PDF onboarding sheet (navy header with `SF` logo, emerald accents, localized role/instructions in PL + UK using Unicode TTF fonts, clickable CTA button, and wrapped URL box) via Brevo HTTP API (`BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`). Employees activate via `/?invite=<token>` (`POST /api/v1/organizations/invites/accept/`), setting their own password (with eye icon on all password fields).
+  - Existing accounts accept organization invites only while authenticated as the invited account; invite acceptance never resets an existing password. New accounts still set their password through the one-time invite flow.
   - Contextual debounced (`300ms`) search on 5 tabs (`Products`, `Warehouses`, `Orders`, `Suppliers`, `Team`), hidden on non-searchable tabs.
   - Centered 3D origami folding-square preloader (`~1/5 vh`) shown immediately on tab switches to prevent stale-view lag.
   - **Interactive SVG Charts & 10-Color Warehouse Tags (`Panel` & `Analityka`):**
@@ -48,4 +49,5 @@ Capture all production UX, security, and operational standards introduced during
   2. `2. Konta użytkowników` (`CustomUser` with bulk Block + immediate JWT revocation action).
   3. `3. Audyt i Bezpieczeństwo` (`AuditLog`, strictly read-only).
 - Internal `Group`, `OutstandingToken`, and `BlacklistedToken` tables are hidden from the admin sidebar.
+- Organization admin shows memberships in a read-only inline; role/active changes go through the organization service so owner guards, token revocation, and audit events apply. Password edits and user deactivation in account admin revoke JWTs.
 - Includes one-click `PL ↔ UK` language switcher in the admin header (`frontend/admin/base_site.html` + `LocaleMiddleware`), dynamic bilingual section/model names (`bilingual_get_app_list` in `apps/common/apps.py`), and `admin.site.site_url = None` (hiding the irrelevant "View site" link for multi-tenant tech-admin).

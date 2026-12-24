@@ -90,3 +90,44 @@ def test_expired_invite_link_is_rejected(
         format="json",
     )
     assert resp.status_code == 400
+
+
+@pytest.mark.django_db
+def test_existing_user_invite_requires_matching_authenticated_account(
+    create_user,
+    org_factory,
+    auth_client,
+    api_client: APIClient,
+) -> None:
+    owner = create_user(email="existing_inv_owner@test.io")
+    employee = create_user(email="existing_employee@test.io", password="OldStrongPassword123!")
+    org = org_factory(creator=owner, name="Existing Invite Org", slug="existing-invite-org")
+    invite = OrganizationInvite.objects.create(
+        organization=org,
+        invited_by=owner,
+        email=employee.email,
+        role=Membership.Role.MANAGER,
+        token="existing-user-invite-token",
+        expires_at=timezone.now() + timedelta(minutes=15),
+    )
+
+    anonymous_response = api_client.post(
+        "/api/v1/organizations/invites/accept/",
+        {"token": invite.token, "password": "AttackerPassword123!"},
+        format="json",
+    )
+    assert anonymous_response.status_code == 401
+    employee.refresh_from_db()
+    assert employee.check_password("OldStrongPassword123!")
+    assert invite.used_at is None
+
+    employee_client = auth_client(employee, org=org)
+    accepted = employee_client.post(
+        "/api/v1/organizations/invites/accept/",
+        {"token": invite.token, "password": "IgnoredPassword123!"},
+        format="json",
+    )
+    assert accepted.status_code == 200
+    employee.refresh_from_db()
+    assert employee.check_password("OldStrongPassword123!")
+    assert Membership.objects.filter(user=employee, organization=org, is_active=True).exists()

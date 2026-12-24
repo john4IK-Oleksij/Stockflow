@@ -15,7 +15,9 @@ Add asynchronous background processing (Celery + Redis) for CSV/Excel exports an
 1. **Async Stock Report Export (`POST /api/v1/analytics/exports/`)**:
    - Accepts `format` (`csv` or `xlsx`) and optional `warehouse` filter.
    - Creates an `ExportJob` record (`PENDING` -> `PROCESSING` -> `COMPLETED` / `FAILED`) and dispatches Celery task.
-   - Client polls `GET /api/v1/analytics/exports/<uuid>/` to download the generated file.
+   - The create endpoint returns job metadata without file contents. Client polls `GET /api/v1/analytics/exports/<uuid>/` and downloads the finished file from `GET /api/v1/analytics/exports/<uuid>/download/`.
+   - `xlsx` is a valid XLSX workbook; it must never be CSV with an `.xlsx` extension. CSV text cells beginning with spreadsheet formula characters are neutralized.
+   - Export generation uses a stricter per-user rate limit than ordinary writes and all status/download queries are tenant-scoped.
 2. **Scheduled Low-Stock Digest (Celery Beat)**:
    - Runs daily at 08:00 UTC.
    - Scans active organizations for products where total balance <= `min_stock_level` and sends a summary email/log notification to `OWNER` and `MANAGER` users.
@@ -26,6 +28,7 @@ Add asynchronous background processing (Celery + Redis) for CSV/Excel exports an
 
 Built strictly **after** the backend API is 100% tested:
 - **Stack**: Semantic HTML5, SCSS (BEM naming, CSS custom properties, **zero** inline `style="..."`, **zero** `!important`), Vanilla ES6+ JS (`fetch` wrapper with JWT refresh & `X-Organization-ID` header).
+- Async exports poll until completion and download through the authenticated tenant-scoped file endpoint; status JSON does not carry the file body.
 - **Views**:
   1. Login & Organization Switcher.
   2. Dashboard KPI cards (Total Valuation, Low-Stock Alerts, Recent Movements).

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from django.contrib.admin.sites import AdminSite
+from django.test import RequestFactory
 from rest_framework.test import APIClient
 
+from apps.accounts.admin import CustomUserAdmin
 from apps.accounts.models import CustomUser
 
 
@@ -123,3 +126,23 @@ def test_password_change_revokes_existing_access_and_refresh_tokens(
         format="json",
     )
     assert refresh_resp.status_code == 401
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change_password", [True, False])
+def test_admin_password_change_or_deactivation_revokes_tokens(
+    create_user,
+    change_password: bool,
+) -> None:
+    user = create_user(email=f"admin-revoke-{change_password}@test.io")
+    previous_version = user.token_version
+    if change_password:
+        user.set_password("AnotherStrongPassword456!")
+    else:
+        user.is_active = False
+
+    user_admin = CustomUserAdmin(CustomUser, AdminSite())
+    user_admin.save_model(RequestFactory().post("/admin/accounts/customuser/"), user, None, True)
+
+    user.refresh_from_db()
+    assert user.token_version == previous_version + 1

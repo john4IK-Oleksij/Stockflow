@@ -6,6 +6,7 @@ from apps.analytics.views import (
     AnalyticsSummaryView,
     ExportJobCreateView,
     ExportJobDetailView,
+    ExportJobDownloadView,
     LowStockAnalyticsView,
     TopMovingAnalyticsView,
     ValuationByWarehouseView,
@@ -22,4 +23,9 @@ urlpatterns = [
     ),
     path("exports/", ExportJobCreateView.as_view(), name="analytics-export-create"),
     path("exports/<uuid:job_id>/", ExportJobDetailView.as_view(), name="analytics-export-detail"),
+    path(
+        "exports/<uuid:job_id>/download/",
+        ExportJobDownloadView.as_view(),
+        name="analytics-export-download",
+    ),
 ]

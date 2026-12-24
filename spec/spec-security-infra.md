@@ -32,9 +32,13 @@
    - `organization`, `role`, `is_staff`, `is_superuser`, `is_active`, `status`, and `performed_by` can never be injected via untrusted request payloads.
 3. **Last-Owner & Self-Protection:**
    - An organization MUST always retain at least one active `OWNER`. Attempting to delete, deactivate, or demote the last active `OWNER` returns `409 Conflict`.
+   - Membership OWNER changes MUST first lock the organization row inside the transaction, then lock/update the membership and count active owners. This serializes changes to different OWNER rows.
    - A user cannot elevate their own role.
 4. **Token & Session Revocation:**
    - Password change, account deactivation, or role demotion MUST immediately invalidate active refresh tokens (via `SimpleJWT` blacklist / token version check on `CustomUser.token_version`) so revoked users cannot keep operating.
+   - A one-time invite may create a new account and set its password. For an existing account, acceptance requires an authenticated session for that account and MUST NOT modify its password or reactivate a deactivated account.
+   - Adding, reactivating, demoting, or deactivating a membership and issuing an invite MUST create an organization-scoped audit event without recording credentials or invite tokens.
+   - Django admin password changes and account deactivation MUST call the same token-revocation service as API operations. Tenant membership controls in admin MUST be read-only unless they delegate to the organization service.
 
 ---
 
@@ -48,8 +52,14 @@
 3. **Concurrency & Deadlock Safety:**
    - All stock mutations and PO receipts run inside `transaction.atomic()` with `select_for_update()`.
    - Inter-warehouse transfers lock `StockBalance` rows in deterministic UUID ascending order to prevent deadlocks.
+   - PO edits lock the PO row and check `DRAFT` under that lock before changing fields or line items. The state-transition service locks the same row.
 4. **Idempotency:**
    - `Idempotency-Key` is scoped to `(organization, key, endpoint)` with SHA-256 payload hash verification (`422` on payload mismatch, cached response + `Idempotent-Replayed: true` on exact retry).
+   - Reserve the unique idempotency record, perform the business mutation, and store the response in one database transaction. Concurrent identical retries replay the committed response; a different payload returns `422`; no race may return a raw `IntegrityError` or commit a second mutation.
+5. **Abuse Prevention for Writes & Exports:**
+   - Use the shared Redis-backed cache to throttle write-heavy API endpoints. Export generation has its own stricter per-user rate limit.
+   - Export files are tenant-scoped at both status and download endpoints. Do not include file contents in status JSON.
+   - CSV values from tenant-controlled data MUST be escaped against spreadsheet formula injection. `xlsx` responses must be valid XLSX workbooks, not CSV renamed with an `.xlsx` extension.
 
 ---
 
@@ -76,6 +86,11 @@ Before completing any iteration or opening a PR:
 - [ ] Verify token invalidation after password change or user deactivation.
 - [ ] Verify `OUT`/`TRANSFER` exceeding balance returns `409` and leaves DB unchanged.
 - [ ] Verify `Idempotency-Key` replay and payload-mismatch (`422`).
+- [ ] Race two OWNER demotions/deactivations and confirm at least one active OWNER remains on PostgreSQL.
+- [ ] Race a PO edit with approval and confirm the locked service either completes the DRAFT edit first or returns `409` after approval.
+- [ ] Race identical idempotency-key requests on PostgreSQL and confirm one mutation with replay; race different payloads and confirm `422`.
+- [ ] Confirm existing-account invite acceptance requires that account's authentication and never changes its password.
+- [ ] Confirm admin password change/account deactivation invalidates old JWTs and admin membership controls cannot bypass the last-OWNER invariant.
 - [ ] Verify `NaN`/`Infinity`/malformed UUIDs return `400` (never `500`).
 - [ ] Verify `ruff check .` and `pytest` pass with 0 errors.
 - [ ] Verify `manage.py check --deploy` passes with 0 warnings under production env.
