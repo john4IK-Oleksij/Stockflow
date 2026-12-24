@@ -1,4 +1,4 @@
-"""Brevo HTTP API email sender and lightweight PDF onboarding sheet generator."""
+"""Brevo HTTP API email sender and branded bilingual (PL/UK) PDF onboarding generator."""
 
 from __future__ import annotations
 
@@ -8,13 +8,35 @@ import logging
 import os
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+from fpdf import FPDF
 
 logger = logging.getLogger(__name__)
 
+_ROLE_LABELS: dict[str, str] = {
+    "OWNER": "Właściciel / Власник",
+    "MANAGER": "Menedżer / Менеджер",
+    "VIEWER": "Obserwator / Спостерігач",
+}
 
-def _pdf_escape(text: str) -> str:
-    ascii_text = text.encode("ascii", errors="replace").decode("ascii")
-    return ascii_text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+_FONT_CANDIDATES: list[tuple[str, str]] = [
+    (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ),
+    (
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    ),
+]
+
+
+def _resolve_unicode_fonts() -> tuple[str, str] | None:
+    for regular, bold in _FONT_CANDIDATES:
+        if Path(regular).is_file() and Path(bold).is_file():
+            return regular, bold
+    return None
 
 
 def build_invite_pdf_bytes(
@@ -24,60 +46,146 @@ def build_invite_pdf_bytes(
     role: str,
     invite_url: str,
 ) -> bytes:
-    """Generate a lightweight, valid PDF 1.4 onboarding memo without system dependencies."""
-    lines = [
-        "StockFlow - Employee Onboarding / Zaproszenie",
-        "------------------------------------------------------------",
-        f"Company / Firma: {organization_name}",
-        f"Account / E-mail: {email}",
-        f"Assigned Role / Rola: {role}",
-        "Validity / Waznosc linku: 15 minutes / 15 minut",
-        "------------------------------------------------------------",
-        "1. Open the activation link below within 15 minutes.",
-        "2. Set your own strong password (min 8 characters).",
-        "3. You will be signed in directly to your company workspace.",
-        "------------------------------------------------------------",
-        f"Activation URL: {invite_url}",
+    """Generate a branded, colorful, bilingual (PL + UK) PDF onboarding sheet via fpdf2."""
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+
+    fonts = _resolve_unicode_fonts()
+    if fonts:
+        regular_path, bold_path = fonts
+        pdf.add_font("BrandSans", "", regular_path)
+        pdf.add_font("BrandSans", "B", bold_path)
+        font_family = "BrandSans"
+    else:
+        font_family = "Helvetica"
+
+    # 1. Dark navy header banner
+    pdf.set_fill_color(15, 23, 42)  # #0f172a
+    pdf.rect(0, 0, 210, 42, style="F")
+
+    # Emerald accent strip below header
+    pdf.set_fill_color(16, 153, 99)  # #109963
+    pdf.rect(0, 42, 210, 2.5, style="F")
+
+    # Logo badge "SF"
+    pdf.set_fill_color(16, 153, 99)
+    pdf.rect(16, 11, 16, 16, style="F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font(font_family, "B", 13)
+    pdf.set_xy(16, 15)
+    pdf.cell(16, 8, "SF", align="C")
+
+    # Brand title + bilingual subtitle
+    pdf.set_xy(37, 11)
+    pdf.set_font(font_family, "B", 19)
+    pdf.cell(150, 9, "StockFlow")
+    pdf.set_xy(37, 21)
+    pdf.set_text_color(148, 163, 184)  # #94a3b8
+    pdf.set_font(font_family, "", 10)
+    pdf.cell(155, 6, "Zaproszenie do zespołu  •  Запрошення до команди")
+
+    # 2. Details card
+    card_y = 54
+    pdf.set_fill_color(248, 250, 252)  # #f8fafc
+    pdf.set_draw_color(226, 232, 240)  # #e2e8f0
+    pdf.set_line_width(0.4)
+    pdf.rect(16, card_y, 178, 48, style="DF")
+
+    role_display = _ROLE_LABELS.get(role.upper(), role)
+    rows = [
+        ("Firma / Компанія:", organization_name, (15, 23, 42)),
+        ("Konto / Акаунт:", email, (15, 23, 42)),
+        ("Rola / Роль:", role_display, (16, 153, 99)),
+        ("Ważność / Термін дії:", "15 minut / 15 хвилин", (225, 29, 72)),
     ]
-    text_cmds = ["BT", "/F1 11 Tf", "50 760 Td", "18 TL"]
-    for idx, line in enumerate(lines):
-        escaped = _pdf_escape(line)
-        text_cmds.append(f"({escaped}) Tj" if idx == 0 else f"T* ({escaped}) Tj")
-    text_cmds.append("ET")
-    stream = "\n".join(text_cmds).encode("ascii")
+    y_cursor = card_y + 6
+    for label, value, val_color in rows:
+        pdf.set_xy(22, y_cursor)
+        pdf.set_font(font_family, "B", 10)
+        pdf.set_text_color(100, 116, 139)  # #64748b
+        pdf.cell(52, 8, label)
 
-    objects = [
-        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-        (
-            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n"
-        ),
-        b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
-        (
-            f"5 0 obj << /Length {len(stream)} >> stream\n".encode("ascii")
-            + stream
-            + b"\nendstream endobj\n"
-        ),
-    ]
+        pdf.set_font(font_family, "B", 10)
+        pdf.set_text_color(*val_color)
+        pdf.cell(114, 8, value)
+        y_cursor += 9.5
 
-    pdf = bytearray(b"%PDF-1.4\n")
-    offsets: list[int] = [0]
-    for obj in objects:
-        offsets.append(len(pdf))
-        pdf.extend(obj)
-
-    xref_pos = len(pdf)
-    pdf.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
-    pdf.extend(b"0000000000 65535 f \n")
-    for off in offsets[1:]:
-        pdf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
-    pdf.extend(
-        f"trailer << /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode(
-            "ascii"
-        )
+    # 3. Polish instructions block
+    pl_y = 112
+    pdf.set_fill_color(16, 153, 99)
+    pdf.rect(16, pl_y, 2, 34, style="F")
+    pdf.set_xy(22, pl_y)
+    pdf.set_font(font_family, "B", 11)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(170, 7, "PL — Jak aktywować konto")
+    pdf.set_font(font_family, "", 9.5)
+    pdf.set_text_color(51, 65, 85)
+    pdf.set_xy(22, pl_y + 8)
+    pdf.multi_cell(
+        170,
+        6,
+        "1. Kliknij zielony przycisk poniżej lub otwórz link w ciągu 15 minut.\n"
+        "2. Ustaw własne silne hasło (minimum 8 znaków).\n"
+        "3. Zostaniesz automatycznie zalogowany do panelu swojej firmy.",
     )
-    return bytes(pdf)
+
+    # 4. Ukrainian instructions block
+    uk_y = 154
+    pdf.set_fill_color(37, 99, 235)  # #2563eb
+    pdf.rect(16, uk_y, 2, 34, style="F")
+    pdf.set_xy(22, uk_y)
+    pdf.set_font(font_family, "B", 11)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(170, 7, "UK — Як активувати акаунт")
+    pdf.set_font(font_family, "", 9.5)
+    pdf.set_text_color(51, 65, 85)
+    pdf.set_xy(22, uk_y + 8)
+    pdf.multi_cell(
+        170,
+        6,
+        "1. Натисніть зелену кнопку нижче або відкрийте посилання протягом 15 хвилин.\n"
+        "2. Встановіть власний надійний пароль (мінімум 8 символів).\n"
+        "3. Ви автоматично увійдете до робочого кабінету вашої компанії.",
+    )
+
+    # 5. Clickable CTA button
+    btn_y = 198
+    pdf.set_fill_color(16, 153, 99)
+    pdf.rect(45, btn_y, 120, 13, style="F")
+    pdf.set_xy(45, btn_y + 2.5)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font(font_family, "B", 11)
+    pdf.cell(120, 8, "Aktywuj konto  /  Активувати акаунт", align="C", link=invite_url)
+
+    # 6. Wrapped direct URL box
+    url_y = 218
+    pdf.set_fill_color(241, 245, 249)  # #f1f5f9
+    pdf.set_draw_color(203, 213, 225)
+    pdf.rect(16, url_y, 178, 24, style="DF")
+    pdf.set_xy(20, url_y + 3)
+    pdf.set_font(font_family, "B", 8.5)
+    pdf.set_text_color(100, 116, 139)
+    pdf.cell(170, 5, "Link aktywacyjny / Посилання для активації:")
+    pdf.set_xy(20, url_y + 9)
+    pdf.set_font(font_family, "", 8)
+    pdf.set_text_color(37, 99, 235)
+    pdf.multi_cell(170, 4.5, invite_url)
+
+    # 7. Footer
+    pdf.set_draw_color(226, 232, 240)
+    pdf.line(16, 276, 194, 276)
+    pdf.set_xy(16, 279)
+    pdf.set_font(font_family, "", 8.5)
+    pdf.set_text_color(148, 163, 184)
+    pdf.cell(
+        178,
+        5,
+        "StockFlow — B2B Inventory & Procurement Platform  •  Poufne / Конфіденційно",
+        align="C",
+    )
+
+    return bytes(pdf.output())
 
 
 def send_invite_email_via_brevo(

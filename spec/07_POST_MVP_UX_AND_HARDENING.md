@@ -20,10 +20,14 @@ Capture all production UX, security, and operational standards introduced during
   - Pen edit icon (`PATCH`) for `OWNER` and `MANAGER` on Products, Warehouses, Suppliers.
   - Trash delete icon (`DELETE` with custom modal confirmation, zero native `confirm()`) and Team role-change/deactivation controls visible strictly to `OWNER`.
   - `OWNER` can directly provision new employees (`email`, `full_name`, temporary `password`, `role`) in `Zespół`; deactivated members disappear immediately from the active list; all users can change their password in `Ustawienia` (`POST /api/v1/auth/change-password/`).
-  - **Brevo 15-Min Email Invites + PDF:** `POST /api/v1/organizations/invites/` creates a 15-minute one-time `OrganizationInvite` and sends a bilingual (`PL + UK`) HTML email with a generated PDF onboarding sheet via Brevo HTTP API (`BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`). Employees activate via `/?invite=<token>` (`POST /api/v1/organizations/invites/accept/`), setting their own password (with eye icon on all password fields).
+  - **Brevo 15-Min Email Invites + Branded Bilingual PDF (`fpdf2`):** `POST /api/v1/organizations/invites/` creates a 15-minute one-time `OrganizationInvite` and sends a bilingual (`PL + UK`) HTML email with a branded, colorful `fpdf2` PDF onboarding sheet (navy header with `SF` logo, emerald accents, localized role/instructions in PL + UK using Unicode TTF fonts, clickable CTA button, and wrapped URL box) via Brevo HTTP API (`BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`). Employees activate via `/?invite=<token>` (`POST /api/v1/organizations/invites/accept/`), setting their own password (with eye icon on all password fields).
   - Contextual debounced (`300ms`) search on 5 tabs (`Products`, `Warehouses`, `Orders`, `Suppliers`, `Team`), hidden on non-searchable tabs.
   - Centered 3D origami folding-square preloader (`~1/5 vh`) shown immediately on tab switches to prevent stale-view lag.
-  - Zero-dependency colorful SVG charts on `Panel`: Stock Flow (`IN` vs `OUT` grouped bar chart) and Stock Structure (warehouse valuation donut chart with percentages).
+  - **Interactive SVG Charts & 10-Color Warehouse Tags (`Panel` & `Analityka`):**
+    - Distinct palettes: `IN` emerald (`#109963`), `OUT` rose-red (`#e11d48`); warehouses use 10 distinct sequential colors (`0..9`, zero hash collisions) shared between the donut chart and `.wh-tag` badges (which also show warehouse addresses on hover).
+    - Interactive cross-filtering: clicking a warehouse segment/legend filters the `IN vs OUT` bar chart (`source_warehouse` / `target_warehouse`); clicking `Ogólne / Загальна`, `IN`, or `OUT` toggles movement type.
+    - `Analityka` provides clean text tabs (`Tabela / Wykresy` with active green highlight) and places `Export CSV` at the bottom (`.analytics-footer`).
+  - **Production DB Connection Health Checks:** `CONN_HEALTH_CHECKS = True` in `config/settings/production.py` prevents first-request `HTTP 500` after Railway container sleep.
 
 ---
 
