@@ -146,7 +146,10 @@
         <h1 id="view-title" class="topbar__title" data-i18n="navDashboard">Panel</h1>
         <div class="topbar__actions">
           <input id="global-search" class="topbar__search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Szukaj SKU, nazwy...">
-          <button id="lang-toggle" class="btn btn--sm" type="button">PL / UK</button>
+          <div id="lang-toggle" class="lang-switch" role="group" aria-label="Language">
+            <button class="lang-switch__btn" type="button" data-lang="pl">PL</button>
+            <button class="lang-switch__btn" type="button" data-lang="uk">UK</button>
+          </div>
           <button id="theme-toggle" class="btn btn--sm btn--icon js-theme-toggle" type="button" aria-label="Motyw">
             <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="5"></circle>

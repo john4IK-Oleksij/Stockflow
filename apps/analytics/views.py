@@ -259,7 +259,7 @@ class ExportJobCreateView(APIView):
             warehouse=serializer.validated_data.get("warehouse"),
             status=ExportJob.Status.PENDING,
         )
-        generate_stock_export_task.delay(str(job.id))
+        generate_stock_export_task(str(job.id))
         job.refresh_from_db()
         return Response(ExportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
 

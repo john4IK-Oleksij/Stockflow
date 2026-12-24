@@ -331,7 +331,9 @@ function applyTranslations() {
   for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
     el.placeholder = t(el.dataset.i18nPlaceholder);
   }
-  els.langToggle.textContent = state.lang === "pl" ? "PL → UK" : "UK → PL";
+  for (const btn of els.langToggle.querySelectorAll(".lang-switch__btn")) {
+    btn.classList.toggle("lang-switch__btn--active", btn.dataset.lang === state.lang);
+  }
 }
 
 function showToast(msg, variant = "") {
@@ -413,6 +415,10 @@ async function apiFetch(path, options = {}, retried = false) {
     els.appShell.hidden = true;
     els.authScreen.hidden = false;
     throw new Error(t("sessionExpired"));
+  }
+  if (res.status >= 500) {
+    window.location.href = `/error/${res.status}/`;
+    throw new Error(`HTTP ${res.status} error.`);
   }
   if (res.status === 204) {
     return null;
@@ -2094,8 +2100,10 @@ els.logoutBtn.addEventListener("click", () => {
   els.authScreen.hidden = false;
 });
 
-els.langToggle.addEventListener("click", () => {
-  state.lang = state.lang === "pl" ? "uk" : "pl";
+els.langToggle.addEventListener("click", (e) => {
+  const btn = e.target.closest(".lang-switch__btn");
+  if (!btn || !btn.dataset.lang || btn.dataset.lang === state.lang) return;
+  state.lang = btn.dataset.lang;
   localStorage.setItem("sf_lang", state.lang);
   applyTranslations();
   if (state.accessToken) {
