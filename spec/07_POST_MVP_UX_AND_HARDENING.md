@@ -28,6 +28,7 @@ Capture all production UX, security, and operational standards introduced during
     - Interactive cross-filtering: clicking a warehouse segment/legend filters the `IN vs OUT` bar chart (`source_warehouse` / `target_warehouse`); clicking `Ogólne / Загальна`, `IN`, or `OUT` toggles movement type.
     - `Analityka` provides clean text tabs (`Tabela / Wykresy` with active green highlight) and places `Export CSV` at the bottom (`.analytics-footer`).
   - **Production DB Connection Health Checks:** `CONN_HEALTH_CHECKS = True` in `config/settings/production.py` prevents first-request `HTTP 500` after Railway container sleep.
+  - **Live Health Indicator & Top-Center Toast Banner:** `.health-dot` next to the `SF StockFlow` logo pings `/healthz/` on load and every 60s (emerald = Online, red = Offline); `.toast` notifications render at top-center (`top: 18px`) with emerald (success) and rose-red (error) gradients.
 
 ---
 
@@ -47,4 +48,4 @@ Capture all production UX, security, and operational standards introduced during
   2. `2. Konta użytkowników` (`CustomUser` with bulk Block + immediate JWT revocation action).
   3. `3. Audyt i Bezpieczeństwo` (`AuditLog`, strictly read-only).
 - Internal `Group`, `OutstandingToken`, and `BlacklistedToken` tables are hidden from the admin sidebar.
-- Includes one-click `PL ↔ UK` language switcher in the admin header (`frontend/admin/base_site.html` + `LocaleMiddleware`).
+- Includes one-click `PL ↔ UK` language switcher in the admin header (`frontend/admin/base_site.html` + `LocaleMiddleware`), dynamic bilingual section/model names (`bilingual_get_app_list` in `apps/common/apps.py`), and `admin.site.site_url = None` (hiding the irrelevant "View site" link for multi-tenant tech-admin).
