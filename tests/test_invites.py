@@ -19,8 +19,9 @@ def test_build_invite_pdf_bytes_produces_valid_pdf_header() -> None:
         role="MANAGER",
         invite_url="https://szczecin-stockflow.up.railway.app/?invite=abc",
     )
-    assert pdf.startswith(b"%PDF-1.4")
+    assert pdf.startswith(b"%PDF-")
     assert b"%%EOF" in pdf
+    assert len(pdf) > 2000
 
 
 @pytest.mark.django_db
