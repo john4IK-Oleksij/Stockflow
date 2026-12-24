@@ -61,5 +61,6 @@ class CommonConfig(AppConfig):
                         model["name"] = _ADMIN_MODEL_LABELS[obj_name][lang]
             return app_list
 
+        admin.site.site_url = None
         admin.site.get_app_list = bilingual_get_app_list  # type: ignore[method-assign]
         admin.site._sf_bilingual_patched = True  # type: ignore[attr-defined]
