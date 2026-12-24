@@ -582,15 +582,47 @@
 
 .toast {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  padding: 12px 20px;
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-sidebar);
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #109963, #0f766e);
   color: #ffffff;
   font-size: 14px;
-  box-shadow: var(--shadow-sm);
-  z-index: 100;
+  font-weight: 600;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+  z-index: 200;
+  max-width: 90vw;
+  text-align: center;
+
+  &--error {
+    background: linear-gradient(135deg, #e11d48, #be123c);
+  }
+
+  &--info {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  }
+}
+
+.health-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #94a3b8;
+  margin-left: auto;
+  flex-shrink: 0;
+  cursor: help;
+
+  &--ok {
+    background-color: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+  }
+
+  &--err {
+    background-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+  }
 }
 
 .auth-screen[hidden],

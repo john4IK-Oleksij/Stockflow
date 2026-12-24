@@ -334,12 +334,41 @@ function applyTranslations() {
   els.langToggle.textContent = state.lang === "pl" ? "PL → UK" : "UK → PL";
 }
 
-function showToast(msg) {
+function showToast(msg, variant = "") {
   els.toast.textContent = msg;
+  const text = String(msg || "").toLowerCase();
+  const isErr =
+    variant === "error" ||
+    text.includes("error") ||
+    text.includes("błąd") ||
+    text.includes("помил") ||
+    text.includes("nie znaleziono") ||
+    text.includes("wyga") ||
+    text.includes("немає") ||
+    text.includes("лише:");
+  els.toast.className = `toast${isErr ? " toast--error" : variant === "info" ? " toast--info" : ""}`;
   els.toast.hidden = false;
   window.setTimeout(() => {
     els.toast.hidden = true;
-  }, 3500);
+  }, 3800);
+}
+
+async function checkSystemHealth() {
+  const dot = document.getElementById("health-dot");
+  if (!dot) return;
+  try {
+    const res = await fetch("/healthz/", { cache: "no-store" });
+    if (res.ok) {
+      dot.className = "health-dot health-dot--ok";
+      dot.title = state.lang === "uk" ? "Система: Онлайн (API + БД)" : "System: Online (API + DB)";
+    } else {
+      dot.className = "health-dot health-dot--err";
+      dot.title = `System: HTTP ${res.status}`;
+    }
+  } catch {
+    dot.className = "health-dot health-dot--err";
+    dot.title = state.lang === "uk" ? "Система: Немає зв'язку" : "System: Offline";
+  }
 }
 
 async function refreshAccessToken() {
@@ -2214,3 +2243,6 @@ if (inviteToken && els.inviteForm) {
     sessionStorage.clear();
   });
 }
+
+checkSystemHealth();
+window.setInterval(checkSystemHealth, 60000);
