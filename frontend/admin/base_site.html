@@ -1,6 +1,41 @@
 {% extends "admin/base_site.html" %}
 {% load i18n %}
 
+{% block title %}
+  {% get_current_language as CURRENT_LANG %}
+  {% if CURRENT_LANG == 'uk' %}StockFlow — Технічна панель{% else %}StockFlow — Panel Techniczny{% endif %}
+{% endblock %}
+
+{% block branding %}
+  {% get_current_language as CURRENT_LANG %}
+  <div id="site-name">
+    <a href="{% url 'admin:index' %}">
+      {% if CURRENT_LANG == 'uk' %}StockFlow — Технічна панель{% else %}StockFlow — Panel Techniczny{% endif %}
+    </a>
+  </div>
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .admin-lang-form {
+      display: inline-block;
+      margin: 0 6px 0 0;
+      vertical-align: middle;
+    }
+    .admin-lang-form button {
+      background: #109963;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+{% endblock %}
+
 {% block userlinks %}
   <form action="{% url 'set_language' %}" method="post" class="admin-lang-form">
     {% csrf_token %}
@@ -10,5 +45,5 @@
       {% if CURRENT_LANG == 'pl' %}PL → UK{% else %}UK → PL{% endif %}
     </button>
   </form>
-  / {{ block.super }}
+  {{ block.super }}
 {% endblock %}
